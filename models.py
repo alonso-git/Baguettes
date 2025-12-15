@@ -38,7 +38,7 @@ class ProductResponse(BaseModel):
 
 class ResellProductResponse(ProductResponse):
     # Product for direct reselling
-    price: float = Field(..., ge=0)
+    normal_price: float = Field(..., ge=0)
 
 class IngredientResponse(ProductResponse):
     # Ingredients used for production
@@ -59,7 +59,7 @@ class IngredientResponse(ProductResponse):
 
         return self.cost / self.content_per_item
 
-class ProducedProductResponse(ProductResponse):
+class ProducedProductResponse(ResellProductResponse):
     # Internally produced products
     ingredients: list[tuple[uuid.UUID, float]] = Field(...)
 
