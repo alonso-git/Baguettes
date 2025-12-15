@@ -46,6 +46,7 @@ class SaleProduct(BaseProduct):
 
     # This is NOT an SQL field, is a logic relationship that allows to access related data easily
     recipe_related: Mapped[List["RecipeIngredient"]] = relationship(back_populates="product")
+    transactions: Mapped[List["ProductTransaction"]] = relationship(back_populates="product")
 
 class Ingredient(BaseProduct):
     """
@@ -60,6 +61,7 @@ class Ingredient(BaseProduct):
 
     # Relationship fields. As the relationship is One to Many, List is used (relationship holds several registers)
     recipe_used: Mapped[List["RecipeIngredient"]] = relationship(back_populates="ingredient")
+    transactions: Mapped[List["IngredientTransaction"]] = relationship(back_populates="ingredient")
 
 class RecipeIngredient(Base):
     """
@@ -127,6 +129,9 @@ class ProductTransaction(BaseTransaction):
         PG_UUID(as_uuid=True)
     )
 
+    # Relationship with related field
+    product: Mapped["SaleProduct"] = relationship(back_populates="transactions")
+
 class IngredientTransaction(BaseTransaction):
     """
     Base model for all analog product-related transactions
@@ -136,6 +141,9 @@ class IngredientTransaction(BaseTransaction):
         ForeignKey("ingredients.id"),
         PG_UUID(as_uuid=True)
     )
+
+    # Relationship with related fields
+    ingredient: Mapped["Ingredient"] = relationship(back_populates="transactions")
 
 class StockInRecords(ProductTransaction):
     """
@@ -161,7 +169,7 @@ class SaleRecords(ProductTransaction):
 
     # Specific attributes
     quantity_sold: Mapped[int] = mapped_column(Integer)
-    unit_cost: Mapped[float] = mapped_column(Float)
+    sale_price: Mapped[float] = mapped_column(Float)
 
 class ProductionRecords(ProductTransaction):
     """
@@ -190,6 +198,9 @@ class InventoryStartRecords(IngredientTransaction):
     unit_cost: Mapped[float] = mapped_column(Float)
     content: Mapped[float] = mapped_column(Float)
 
+    # Relationship with related fields
+    inventory_end: Mapped["InventoryEndRecords"] = relationship(back_populates="inventory_start")
+
 class InventoryEndRecords(BaseTransaction):
     """
     Inventory end transactions' table
@@ -204,6 +215,9 @@ class InventoryEndRecords(BaseTransaction):
         ForeignKey("inventory_start_records.id"),
         PG_UUID(as_uuid=True)
     )
+
+    # Relationship with related fields
+    inventory_start: Mapped["InventoryStartRecords"] = relationship(back_populates="inventory_end")
 
 class ExpenseRecords(BaseTransaction):
     """
