@@ -1,4 +1,7 @@
 # Architecture imports
+import uuid
+from fastapi import HTTPException
+
 from fastapi import FastAPI, Depends
 import uvicorn
 
@@ -8,7 +11,7 @@ import db_models as dbm
 
 # Database imports
 from db_config import session_local # Local database configuration
-from sqlalchemy import delete
+from sqlalchemy import delete, Select
 from sqlalchemy.orm import Session
 
 
@@ -33,7 +36,7 @@ def add_product(product_data: ProductInput, resale: bool = True, db: Session = D
     Internally managed fields are set with a default value.
     Function commits and refreshes object to obtain the ID and default values.
 
-    :param product_data: Pydantic Object with product data (name, cost, quantity, price, resale).
+    :param product_data: Pydantic Object with product data (name).
     :param resale: Argument passed by user to indicate whether the product is for resale (True) or manufactured (False)
     :param db: Database Session injected by FastAPI's dependency generator.
     :return: Just created ProductResponse object (based on DB's model SaleProduct), including its UUID.
@@ -55,15 +58,79 @@ def add_product(product_data: ProductInput, resale: bool = True, db: Session = D
     # Return DB object (will automatically get parsed due to response_model)
     return db_product
 
-@app.get("/products", response_model=ProductResponse)
+@app.get("/products", response_model=list[ProductResponse])
 def get_products(db: Session = Depends(get_db)):
     """
+    ***TO BE REMOVED/MODIFIED: This allows access to all data without restriction, must not be accessible***
     Read every product record (full inventory) in the database.
     No filter or search criteria are applied.
 
-    :param db:
-    :return:
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: List of all products recorded in the database, represented with ProductResponse objects.
     """
+    # Create query statement
+    stmt = Select(dbm.SaleProduct)
+
+    # Scalars function is suitable for list-shaped data (like all records of a SINGLE table)
+    products = db.scalars(stmt)
+
+    # Return all records
+    return products
+
+@app.get("/products/{id}", response_model=ProductResponse)
+def get_product_by_id(product_id: uuid.UUID, db: Session = Depends(get_db)):
+    """
+    Retrieves a specific product record from database.
+    This is the only way to get the full information of a product.
+    :param product_id: Product's UUID in String format.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: A single ProductResponse object.
+    """
+    # Create query statement
+    stmt = Select(dbm.SaleProduct).where(dbm.SaleProduct.id == product_id)
+
+    # Scalars function is also useful for single data (like a specific record or no record at all)
+    requested_product = db.scalars(stmt).one_or_none()
+
+    # Raise an error if no record was found
+    if requested_product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found"
+        )
+
+    # Return the product's record
+    return requested_product
+
+@app.put("/products/{id}", response_model=ProductResponse)
+def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Session = Depends(get_db)):
+    """
+    Modify a product name in the database. No other field is allowed to be directly changed.
+    :param product_id: Product's UUID in String format.
+    :param product_data: Pydantic Object with product data (name).
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just updated ProductResponse object (based on DB's model SaleProduct)
+    """
+    # Create query statement
+    stmt = Select(dbm.SaleProduct).where(dbm.SaleProduct.id == product_id)
+
+    # Find the old product
+    db_product = db.scalars(stmt).one_or_none()
+
+    # Raise an error if no record was found
+    if db_product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found"
+        )
+
+    # Modify data and commit to database
+    db_product.name = product_data.name
+    db.commit()
+
+    # Return modified record
+    db.refresh(db_product)
+    return db_product
 
 if __name__ == "__main__":
     # If this script is directly run, uvicorn server starts
