@@ -16,7 +16,7 @@ HOST = getenv("POSTGRES_HOST")
 PORT = getenv("POSTGRES_PORT")
 
 # Create database URL with username and password specified
-db_url = f"postgresql://{USER}:{PWD}@{HOST}:{PORT}/{DB}"
+db_url = f"postgresql+psycopg2://{USER}:{PWD}@{HOST}:{PORT}/{DB}"
 
 # Create engine passing database URL
 engine = create_engine(db_url)
