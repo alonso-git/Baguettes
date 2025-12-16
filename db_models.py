@@ -1,6 +1,5 @@
 # Python imports
 import uuid
-from typing import List
 from datetime import datetime
 
 # SQLAlchemy imports
@@ -32,9 +31,9 @@ class BaseProduct(Base):
     )
 
     # Common attributes
-    name: Mapped[str] = mapped_column(String)
-    cost: Mapped[float] = mapped_column(Float)
-    quantity: Mapped[float] = mapped_column(Float)
+    name: Mapped[str] = mapped_column(String(50))
+    cost: Mapped[float] = mapped_column(Float, default=0.0)
+    quantity: Mapped[float] = mapped_column(Float, default=0.0)
 
 class SaleProduct(BaseProduct):
     """
@@ -44,12 +43,15 @@ class SaleProduct(BaseProduct):
     __tablename__ = "products"
 
     # Specific attributes
-    price: Mapped[float] = mapped_column(Float)
-    resale: Mapped[bool] = mapped_column(Boolean)
+    price: Mapped[float] = mapped_column(Float, default=0.0)
+    resale: Mapped[bool] = mapped_column(default=True)
 
     # This is NOT an SQL field, is a logic relationship that allows to access related data easily
-    recipe_related: Mapped[List["RecipeIngredient"]] = relationship(back_populates="product")
-    transactions: Mapped[List["ProductTransaction"]] = relationship(back_populates="product")
+    recipe_related: Mapped[list["RecipeIngredient"]] = relationship(back_populates="product")
+
+    stock_in_records: Mapped[list["StockInRecords"]] = relationship(back_populates="product")
+    sale_records: Mapped[list["SaleRecords"]] = relationship(back_populates="product")
+    production_records: Mapped[list["ProductionRecords"]] = relationship(back_populates="product")
 
 class Ingredient(BaseProduct):
     """
@@ -59,12 +61,14 @@ class Ingredient(BaseProduct):
     __tablename__ = "ingredients"
 
     # Specific attributes
-    unit_of_measurement: Mapped[str] = mapped_column(String)
-    content_per_unit: Mapped[float] = mapped_column(Float)
+    unit_of_measurement: Mapped[str] = mapped_column(String(10))
+    content_per_unit: Mapped[float] = mapped_column(Float, default=0.0)
 
-    # Relationship fields. As the relationship is One to Many, List is used (relationship holds several registers)
-    recipe_used: Mapped[List["RecipeIngredient"]] = relationship(back_populates="ingredient")
-    transactions: Mapped[List["IngredientTransaction"]] = relationship(back_populates="ingredient")
+    # Relationship fields. As the relationship is One to Many, list is used (relationship holds several registers)
+    recipe_used: Mapped[list["RecipeIngredient"]] = relationship(back_populates="ingredient")
+
+    inventory_start_records: Mapped[list["InventoryStartRecords"]] = relationship(back_populates="ingredient")
+
 
 class RecipeIngredient(Base):
     """
@@ -104,7 +108,6 @@ class BaseTransaction(Base):
     Base model for transactions
     Does not translate into a SQL table
     """
-
     __abstract__ = True
 
     # Universal Unique Identifier for transactions
@@ -114,8 +117,8 @@ class BaseTransaction(Base):
         default=uuid.uuid4
     )
     # Common attributes
-    responsible: Mapped[str] = mapped_column(String)
-    timestamp: Mapped[datetime] = mapped_column(DateTime)
+    responsible: Mapped[str] = mapped_column(String(20))
+    timestamp: Mapped[datetime] = mapped_column()
 
     # Placeholder to avoid errors
     _transaction_type_literal: str = "ABSTRACT"
@@ -130,7 +133,6 @@ class ProductTransaction(BaseTransaction):
     Base model for all discrete product-related transactions
     Does not translate into a SQL table
     """
-
     __abstract__ = True
 
     product_id: Mapped[uuid.UUID] = mapped_column(
@@ -138,18 +140,13 @@ class ProductTransaction(BaseTransaction):
         ForeignKey("products.id")
     )
 
-    # Relationship with related field
-    @declared_attr
-    def product(cls) -> Mapped["SaleProduct"]:
-        # As this attribute will be inherited, we need it to be generated when a child is created
-        return relationship(back_populates="transactions")
+    # Relationship should never exist in abstract classes, as they don't have a mapper
 
 class IngredientTransaction(BaseTransaction):
     """
     Base model for all analog product-related transactions
     Does not translate into a SQL table
     """
-
     __abstract__ = True
 
     ingredient_id: Mapped[uuid.UUID] = mapped_column(
@@ -157,11 +154,7 @@ class IngredientTransaction(BaseTransaction):
         ForeignKey("ingredients.id")
     )
 
-    # Relationship with related fields
-    @declared_attr
-    def product(cls) -> Mapped["Ingredient"]:
-        # As this attribute will be inherited, we need it to be generated when a child is created
-        return relationship(back_populates="transactions")
+    # Relationship should never exist in abstract classes, as they don't have a mapper
 
 class StockInRecords(ProductTransaction):
     """
@@ -174,7 +167,10 @@ class StockInRecords(ProductTransaction):
 
     # Specific attributes
     quantity_received: Mapped[int] = mapped_column(Integer)
-    unit_price: Mapped[float] = mapped_column(Float)
+    unit_cost: Mapped[float] = mapped_column(Float)
+
+    # Relationship with related fields
+    product: Mapped["SaleProduct"] = relationship(back_populates="stock_in_records")
 
 class SaleRecords(ProductTransaction):
     """
@@ -189,6 +185,9 @@ class SaleRecords(ProductTransaction):
     quantity_sold: Mapped[int] = mapped_column(Integer)
     sale_price: Mapped[float] = mapped_column(Float)
 
+    # Relationship with related fields
+    product: Mapped["SaleProduct"] = relationship(back_populates="sale_records")
+
 class ProductionRecords(ProductTransaction):
     """
     Production transactions' table
@@ -201,6 +200,9 @@ class ProductionRecords(ProductTransaction):
 
     # Specific attributes
     quantity_produced: Mapped[int] = mapped_column(Integer)
+
+    # Relationship with related fields
+    product: Mapped["SaleProduct"] = relationship(back_populates="production_records")
 
 class InventoryStartRecords(IngredientTransaction):
     """
@@ -218,6 +220,7 @@ class InventoryStartRecords(IngredientTransaction):
 
     # Relationship with related fields
     inventory_end: Mapped["InventoryEndRecords"] = relationship(back_populates="inventory_start")
+    ingredient: Mapped["Ingredient"] = relationship(back_populates="inventory_start_records")
 
 class InventoryEndRecords(BaseTransaction):
     """
@@ -236,6 +239,7 @@ class InventoryEndRecords(BaseTransaction):
 
     # Relationship with related fields
     inventory_start: Mapped["InventoryStartRecords"] = relationship(back_populates="inventory_end")
+
 
 class ExpenseRecords(BaseTransaction):
     """
