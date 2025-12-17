@@ -118,7 +118,7 @@ class BaseTransaction(Base):
     )
     # Common attributes
     responsible: Mapped[str] = mapped_column(String(20))
-    timestamp: Mapped[datetime] = mapped_column()
+    timestamp: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
     # Placeholder to avoid errors
     _transaction_type_literal: str = "ABSTRACT"
