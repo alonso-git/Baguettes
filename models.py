@@ -32,9 +32,14 @@ class ProductResponse(BaseModel):
     cost: float = Field(..., ge=0) # Numerically bound field (field >= 0)
     quantity: float = Field(..., ge=0)
 
-class ResellProductResponse(ProductResponse):
+class ResaleProductResponse(ProductResponse):
     # Product for direct reselling
-    normal_price: float = Field(..., ge=0)
+    price: float = Field(..., ge=0)
+
+class ResaleProductSearchResponse(BaseModel):
+    # Identity fields needed to perform a search
+    id: uuid.UUID = Field(...)
+    name: str = Field(..., min_length=3, max_length=50)
 
 class IngredientResponse(ProductResponse):
     # Ingredients used for production
@@ -55,12 +60,12 @@ class IngredientResponse(ProductResponse):
 
         return self.cost / self.content_per_item
 
-class ProducedProductResponse(ResellProductResponse):
+class ProducedProductResponse(ResaleProductResponse):
     # Internally produced products
     ingredients: list[tuple[uuid.UUID, float]] = Field(...)
 
 """
-Models for transactions
+Read transactions (stateful)
 """
 # Base model for transactions
 class BaseTransaction(BaseModel):
@@ -75,7 +80,7 @@ class ProductTransaction(BaseTransaction):
     # Product reference is needed in any product-related transaction
     product_id: uuid.UUID = Field(...)
 
-# Discrete transactions (for ResellProducts)
+# Discrete transactions (for ResaleProducts)
 class StockIn(ProductTransaction):
     # Discrete products get in (expense)
     transaction_type: Literal["STOCK_IN"] = "STOCK_IN" # Automatic value (In JSON reading), no other string accepted
