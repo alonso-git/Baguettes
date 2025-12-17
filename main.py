@@ -6,12 +6,12 @@ from fastapi import FastAPI, Depends
 import uvicorn
 
 # Model imports
-from models import ProductInput, ProductResponse
+from models import ProductInput, ResaleProductResponse, ResaleProductSearchResponse, StockIn
 import db_models as dbm
 
 # Database imports
 from db_config import session_local # Local database configuration
-from sqlalchemy import Select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 
@@ -28,8 +28,11 @@ def get_db():
         # No matter what happened with the database connection, it is closed
         db.close()
 
+"""
+CRUD for products
+"""
 # CREATE
-@app.post("/products/", response_model=ProductResponse)
+@app.post("/products", response_model=ResaleProductResponse)
 def create_product(product_data: ProductInput, resale: bool = True, db: Session = Depends(get_db)):
     """
     Create a new resale product in the database.
@@ -60,7 +63,7 @@ def create_product(product_data: ProductInput, resale: bool = True, db: Session 
     return db_product
 
 # READ
-@app.get("/products", response_model=list[ProductResponse])
+@app.get("/products", response_model=list[ResaleProductResponse])
 def read_products(db: Session = Depends(get_db)):
     """
     ***TO BE REMOVED/MODIFIED: This allows access to all data without restriction, must not be available***
@@ -71,7 +74,7 @@ def read_products(db: Session = Depends(get_db)):
     :return: List of all products recorded in the database, represented with ProductResponse objects.
     """
     # Create query statement
-    stmt = Select(dbm.SaleProduct)
+    stmt = select(dbm.SaleProduct)
 
     # Scalars function is suitable for list-shaped data (like all records of a SINGLE table)
     products = db.scalars(stmt)
@@ -79,14 +82,14 @@ def read_products(db: Session = Depends(get_db)):
     # Return all records
     return products
 
-@app.get("/products/{id}", response_model=ProductResponse)
+@app.get("/products/{id}", response_model=ResaleProductResponse)
 def read_product_by_id(product_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Retrieves a specific product record from database.
     This is the only way to get the full information of a product.
     :param product_id: Product's UUID in String format.
     :param db: Database Session injected by FastAPI's dependency generator.
-    :return: A single ProductResponse object.
+    :return: A single ProductResponse object that matches the specified ID.
     """
     # Retrieve record by Primary Key
     requested_product = db.get(dbm.SaleProduct, product_id)
@@ -101,8 +104,44 @@ def read_product_by_id(product_id: uuid.UUID, db: Session = Depends(get_db)):
     # Return the product's record
     return requested_product
 
+@app.get("/product/search/{name}", response_model=list[ResaleProductSearchResponse])
+def search_product(name: str, db: Session = Depends(get_db)):
+    """
+    Search a product by name (full or partial).
+    Return full name and ID for every product whose name matches.
+    :param name: Search criteria in String.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: A list of Name-ID tuples.
+    """
+    # Create query statement
+    stmt = select(
+        # Select only two fields
+        dbm.SaleProduct.id,
+        dbm.SaleProduct.name
+    ).where(
+        # Full or partial matches
+        dbm.SaleProduct.name.ilike(f"%{name}%")
+    )
+
+    # Retrieve matching records
+    rows = db.execute(stmt).all()
+
+    # Raise an error if no record was found
+    if not rows:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found"
+        )
+
+    # Return all matching records, containing only necessary data
+    return [
+        {"id":row.id, "name":row.name}
+        for row in rows
+    ]
+
+
 # UPDATE
-@app.put("/products/{id}", response_model=ProductResponse)
+@app.put("/products/{id}", response_model=ResaleProductResponse)
 def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Session = Depends(get_db)):
     """
     Modify a product name in the database. No other field is allowed to be directly changed.
@@ -130,7 +169,7 @@ def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Sessio
     return db_product
 
 # DELETE
-@app.delete("/products/{id}", response_model=ProductResponse)
+@app.delete("/products/{id}", response_model=ResaleProductResponse)
 def delete_product(product_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Delete a product in the database using its ID.
@@ -155,6 +194,15 @@ def delete_product(product_id: uuid.UUID, db: Session = Depends(get_db)):
 
     # Return deleted record (it does not exist in the database anymore)
     return db_product
+
+"""
+Transactions
+"""
+# Stock in
+@app.post("/stock_in", response_model=StockIn)
+def perform_stock_in(transaction_data: StockIn, db: Session = Depends(get_db)):
+    pass
+
 
 if __name__ == "__main__":
     # If this script is directly run, uvicorn server starts
