@@ -228,7 +228,7 @@ def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_d
 
     # Update product in the database
     db_product.quantity += db_stock_in.quantity_received
-    db_product.cost += db_stock_in.unit_cost
+    db_product.cost = db_stock_in.unit_cost # To be changed, maybe average or something better
 
     # Once it's been performed, record transaction
     db.add(db_stock_in)
