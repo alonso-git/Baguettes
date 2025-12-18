@@ -3,9 +3,9 @@ import uuid
 from datetime import datetime
 
 # SQLAlchemy imports
-from sqlalchemy import Integer, String, Float, Boolean, ForeignKey, DateTime  # Column and its datatypes
+from sqlalchemy import Integer, String, Float, ForeignKey, DateTime  # Column and its datatypes
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID # PgSQL's native UUID datatype
-from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase, relationship, declared_attr # Mapped datatype, for UUID conversion
+from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase, relationship # Mapped datatype, for UUID conversion
 
 # Base class
 class Base(DeclarativeBase):
@@ -120,14 +120,6 @@ class BaseTransaction(Base):
     responsible: Mapped[str] = mapped_column(String(20))
     timestamp: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
-    # Placeholder to avoid errors
-    _transaction_type_literal: str = "ABSTRACT"
-
-    @property
-    def transaction_type(self):
-        # Makes each derived transaction able to return its own type
-        return self._transaction_type_literal
-
 class ProductTransaction(BaseTransaction):
     """
     Base model for all discrete product-related transactions
@@ -149,7 +141,7 @@ class IngredientTransaction(BaseTransaction):
     """
     __abstract__ = True
 
-    ingredient_id: Mapped[uuid.UUID] = mapped_column(
+    product_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True),
         ForeignKey("ingredients.id")
     )
