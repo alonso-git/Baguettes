@@ -6,7 +6,8 @@ from fastapi import FastAPI, Depends
 import uvicorn
 
 # Model imports
-from models import ProductInput, ResaleProductResponse, ResaleProductSearchResponse, StockIn
+from models import ProductInput, SaleProductResponse, SaleProductSearchResponse, StockInInput, StockInResult, \
+    StockInResponse
 import db_models as dbm
 
 # Database imports
@@ -24,6 +25,10 @@ def get_db():
     try:
         # Try to inject the database, pausing this function execution until it is used
         yield db
+        db.commit()
+    except:
+        db.rollback()
+        raise
     finally:
         # No matter what happened with the database connection, it is closed
         db.close()
@@ -32,7 +37,7 @@ def get_db():
 CRUD for products
 """
 # CREATE
-@app.post("/products", response_model=ResaleProductResponse)
+@app.post("/products", response_model=SaleProductResponse)
 def create_product(product_data: ProductInput, resale: bool = True, db: Session = Depends(get_db)):
     """
     Create a new resale product in the database.
@@ -63,7 +68,7 @@ def create_product(product_data: ProductInput, resale: bool = True, db: Session 
     return db_product
 
 # READ
-@app.get("/products", response_model=list[ResaleProductResponse])
+@app.get("/products", response_model=list[SaleProductResponse])
 def read_products(db: Session = Depends(get_db)):
     """
     ***TO BE REMOVED/MODIFIED: This allows access to all data without restriction, must not be available***
@@ -82,7 +87,7 @@ def read_products(db: Session = Depends(get_db)):
     # Return all records
     return products
 
-@app.get("/products/{id}", response_model=ResaleProductResponse)
+@app.get("/products/{id}", response_model=SaleProductResponse)
 def read_product_by_id(product_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Retrieves a specific product record from database.
@@ -104,7 +109,7 @@ def read_product_by_id(product_id: uuid.UUID, db: Session = Depends(get_db)):
     # Return the product's record
     return requested_product
 
-@app.get("/product/search/{name}", response_model=list[ResaleProductSearchResponse])
+@app.get("/product/search/{name}", response_model=list[SaleProductSearchResponse])
 def search_product(name: str, db: Session = Depends(get_db)):
     """
     Search a product by name (full or partial).
@@ -141,7 +146,7 @@ def search_product(name: str, db: Session = Depends(get_db)):
 
 
 # UPDATE
-@app.put("/products/{id}", response_model=ResaleProductResponse)
+@app.put("/products/{id}", response_model=SaleProductResponse)
 def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Session = Depends(get_db)):
     """
     Modify a product name in the database. No other field is allowed to be directly changed.
@@ -169,7 +174,7 @@ def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Sessio
     return db_product
 
 # DELETE
-@app.delete("/products/{id}", response_model=ResaleProductResponse)
+@app.delete("/products/{id}", response_model=SaleProductResponse)
 def delete_product(product_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Delete a product in the database using its ID.
@@ -199,10 +204,49 @@ def delete_product(product_id: uuid.UUID, db: Session = Depends(get_db)):
 Transactions
 """
 # Stock in
-@app.post("/stock_in", response_model=StockIn)
-def perform_stock_in(transaction_data: StockIn, db: Session = Depends(get_db)):
-    pass
+@app.post("/transactions/stock_in", response_model=StockInResult)
+def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of a certain product being added to the inventory.
+    The product must already exist in the database, and be identified by ID.
+    :param transaction_data: StockInInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created StockInResponse object, containing the full information of registered information.
+    """
+    # Check if the product exists on the database
+    db_product = db.get(dbm.SaleProduct, transaction_data.product_id)
 
+    # Raise an error if no record was found
+    if db_product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found. Transaction is not recorded"
+        )
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_stock_in = dbm.StockInRecords(**transaction_data.model_dump())
+
+    # Update product in the database
+    db_product.quantity += db_stock_in.quantity_received
+    db_product.cost += db_stock_in.unit_cost
+
+    # Once it's been performed, record transaction
+    db.add(db_stock_in)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = StockInResult(
+        transaction=StockInResponse.model_validate(db_stock_in, from_attributes=True),
+        product=SaleProductResponse.model_validate(db_product, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
 
 if __name__ == "__main__":
     # If this script is directly run, uvicorn server starts
