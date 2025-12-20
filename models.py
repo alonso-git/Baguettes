@@ -31,19 +31,19 @@ class ProductResponse(BaseModel):
     cost: float = Field(..., ge=0) # Numerically bound field (field >= 0)
     quantity: float = Field(..., ge=0)
 
-class SaleProductResponse(ProductResponse):
-    # Product for direct reselling
-    price: float = Field(..., ge=0)
-
-class SaleProductSearchResponse(BaseModel):
+class SearchResponse(BaseModel):
     # Identity fields needed to perform a search
     id: uuid.UUID = Field(...)
     name: str = Field(..., min_length=3, max_length=50)
 
+class SaleProductResponse(ProductResponse):
+    # Product for direct reselling
+    price: float = Field(..., ge=0)
+
 class IngredientResponse(ProductResponse):
     # Ingredients used for production
     unit_of_measurement: str = Field(..., min_length=1, max_length=10, description="Piece, liter, ...")
-    content_per_item: float = Field(..., ge=0, description="How many/much of those units each item contains")
+    content_per_unit: float = Field(..., ge=0, description="How many/much of those units each item contains")
 
     """
     Use when a field requires information after instantiating the object, such as calculating
@@ -54,7 +54,7 @@ class IngredientResponse(ProductResponse):
     @property
     def cost_per_unit(self) -> float:
         # Cost of each unit (Liter, piece, leaf)
-        if self.content_per_item <= 0:
+        if self.content_per_unit <= 0:
             return 0.0
 
         return self.cost / self.content_per_item
