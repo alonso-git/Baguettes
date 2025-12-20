@@ -81,7 +81,7 @@ def read_products(db: Session = Depends(get_db)):
     # Return all records
     return products
 
-@app.get("/products/{id}", response_model=SaleProductResponse)
+@app.get("/products/{product_id}", response_model=SaleProductResponse)
 def read_product_by_id(product_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Retrieves a specific product record from database.
@@ -139,7 +139,7 @@ def search_product(name: str, db: Session = Depends(get_db)):
     ]
 
 # UPDATE
-@app.put("/products/{id}", response_model=SaleProductResponse)
+@app.put("/products/{product_id}", response_model=SaleProductResponse)
 def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Session = Depends(get_db)):
     """
     Modify a product name in the database. No other field is allowed to be directly changed.
@@ -166,7 +166,7 @@ def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Sessio
     return db_product
 
 # DELETE
-@app.delete("/products/{id}", response_model=SaleProductResponse)
+@app.delete("/products/{product_id}", response_model=SaleProductResponse)
 def delete_product(product_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Delete a product in the database using its ID.
@@ -217,11 +217,11 @@ def create_ingredient(ingredient_data: IngredientInput, db: Session = Depends(ge
     # Return DB object
     return db_ingredient 
 
-@app.get("/ingredients/{id}", response_model=IngredientResponse)
+@app.get("/ingredients/{ingredient_id}", response_model=IngredientResponse)
 def read_ingredient_by_id(ingredient_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Retrieves a specific ingredient record from database.
-    This is the only way to get the full information of a product.
+    This is the only way to get the full information of an ingredient.
     :param ingredient_id: Ingredient's UUID in String format.
     :param db: Database Session injected by FastAPI's dependency generator.
     :return: A single IngredientResponse object that matches the specified ID.
@@ -239,7 +239,7 @@ def read_ingredient_by_id(ingredient_id: uuid.UUID, db: Session = Depends(get_db
     # Return the product's record
     return requested_ingredient
 
-@app.get("/ingredients/search/", response_model=list[SearchResponse])
+@app.get("/ingredients/search/{name}", response_model=list[SearchResponse])
 def search_ingredient(name: str, db: Session = Depends(get_db)):
     """
     Search an ingredient by name (full or partial).
@@ -274,7 +274,7 @@ def search_ingredient(name: str, db: Session = Depends(get_db)):
         for row in rows
     ]
 
-@app.put("/ingredients", response_model=IngredientResponse)
+@app.put("/ingredients/{ingredient_id}", response_model=IngredientResponse)
 def update_ingredient(ingredient_id: uuid.UUID, ingredient_data: IngredientInput, db: Session = Depends(get_db)):
     """
     Modify an ingredient's name in the database. No other field is allowed to be directly changed.
@@ -300,7 +300,7 @@ def update_ingredient(ingredient_id: uuid.UUID, ingredient_data: IngredientInput
     # Return modified record
     return db_ingredient
 
-@app.delete("/ingredients", response_model=IngredientResponse)
+@app.delete("/ingredients/{ingredient_id}", response_model=IngredientResponse)
 def delete_ingredient(ingredient_id: uuid.UUID, db: Session = Depends(get_db)):
     """
     Delete an ingredient in the database using its ID.
@@ -364,19 +364,50 @@ def create_produced_product(produced_product_data: ProducedProductInput, db: Ses
 
     response_ingredients = [RecipeResponse.model_validate(ingredient, from_attributes=True) for ingredient in db_ingredients]
 
-    response = ProducedProductResponse(
-        id=db_produced_product.id,
-        name=db_produced_product.name,
-        cost=db_produced_product.cost,
-        quantity=db_produced_product.quantity,
-        price=db_produced_product.price,
-        ingredients=response_ingredients
-    )
+    db_produced_product.ingredients = response_ingredients
+
+    response = ProducedProductResponse.model_validate(db_produced_product, from_attributes=True)
 
     # Save changes
     db.commit()
 
     # Return DB object
+    return response
+
+@app.get("/produced_products/{prod_product_id}", response_model=ProducedProductResponse)
+def read_produced_product_by_id(prod_product_id: uuid.UUID, db: Session = Depends(get_db)):
+    """
+    Retrieves a specific produced product record from database.
+    This is the only way to get the full information of a produced product.
+    :param prod_product_id: Produced Product's UUID in String format.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: A single ProducedProductResponse object that matches the specified ID.
+    """
+    # Retrieve record by Primary Key
+    requested_produced_product = db.get(dbm.SaleProduct, prod_product_id)
+
+    # Raise an error if no record was found
+    if requested_produced_product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found"
+        )
+
+    # Retrieve its ingredients from Recipes
+    stmt = select(dbm.RecipeIngredient).where(dbm.RecipeIngredient.product_id == prod_product_id)
+
+    db_ingredients = db.scalars(stmt).all()
+
+    if not db_ingredients:
+        raise HTTPException(
+            status_code=404,
+            detail="Product has no ingredients"
+        )
+
+    requested_produced_product.ingredients = db_ingredients
+
+    response = ProducedProductResponse.model_validate(requested_produced_product, from_attributes=True)
+
     return response
 
 """
