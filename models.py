@@ -197,3 +197,7 @@ Transactions' results
 class StockInResult(BaseModel):
     transaction: StockInResponse
     product: SaleProductResponse
+
+class SaleResult(BaseModel):
+    transaction: SaleResponse
+    product: SaleProductResponse

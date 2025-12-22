@@ -5,9 +5,11 @@ from fastapi import HTTPException
 from fastapi import FastAPI, Depends
 import uvicorn
 
-# Model imports
-from models import ProductInput, SaleProductResponse, SearchResponse, StockInInput, StockInResult, \
-    StockInResponse, IngredientInput, IngredientResponse, ProducedProductResponse, ProducedProductInput, RecipeResponse
+# Model imports for products
+from models import ProductInput, SaleProductResponse, SearchResponse, IngredientInput, IngredientResponse, \
+    ProducedProductResponse, ProducedProductInput, RecipeResponse
+# Model imports for transactions
+from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult
 import db_models as dbm
 
 # Database imports
@@ -477,7 +479,7 @@ def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_d
     The product must already exist in the database, and be identified by ID.
     :param transaction_data: StockInInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
-    :return: Just created StockInResponse object, containing the full information of registered information.
+    :return: Just created StockInResult object, containing the full information of registered information.
     """
     # Check if the product exists on the database
     db_product = db.get(dbm.SaleProduct, transaction_data.product_id)
@@ -513,6 +515,59 @@ def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_d
 
     # Response
     return response
+
+# Sale
+@app.post("/transactions/sale", response_model=SaleResult)
+def perform_sale(transaction_data: SaleInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of a certain product being exchanged for a certain amount of money.
+    The product must already exist in the database and have enough stock.
+    :param transaction_data: SaleInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created SaleResponse object, containing the full information of registered information.
+    """
+    # Check if the product exists on the database
+    db_product = db.get(dbm.SaleProduct, transaction_data.product_id)
+
+    # Raise an error if no record was found
+    if db_product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found. Transaction is not recorded"
+        )
+
+    # Raise an error if stock is not enough to fulfill the sale
+    if db_product.quantity < transaction_data.quantity_sold:
+        raise HTTPException(
+            status_code=404,
+            detail="Product has not enough stock. Transaction is not recorded"
+        )
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_sale = dbm.SaleRecords(**transaction_data.model_dump())
+
+    # Update product in the database
+    db_product.quantity -= db_sale.quantity_sold
+    db_product.price = db_sale.sale_price  # To be changed, maybe average or something better
+
+    # Once it's been performed, record transaction
+    db.add(db_sale)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = SaleResult(
+        transaction=SaleResponse.model_validate(db_sale, from_attributes=True),
+        product=SaleProductResponse.model_validate(db_product, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
+
 
 if __name__ == "__main__":
     # If this script is directly run, uvicorn server starts
