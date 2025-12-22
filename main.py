@@ -12,7 +12,7 @@ import db_models as dbm
 
 # Database imports
 from db_config import session_local # Local database configuration
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.orm import Session
 
 
@@ -25,13 +25,18 @@ def get_db():
     try:
         # Try to inject the database, pausing this function execution until it is used
         yield db
-        db.commit()
     except:
         db.rollback()
         raise
     finally:
         # No matter what happened with the database connection, it is closed
         db.close()
+
+"""
+SQLAlchemy relationships are not used in this whole document (though they are available in ORM models).
+They are an useful tool, and several functions could benefit a lot of them to reduce DB load.
+Fast development and ease of implementation kept them out temporarily.
+"""
 
 """
 CRUD for products
@@ -277,7 +282,7 @@ def search_ingredient(name: str, db: Session = Depends(get_db)):
 @app.put("/ingredients/{ingredient_id}", response_model=IngredientResponse)
 def update_ingredient(ingredient_id: uuid.UUID, ingredient_data: IngredientInput, db: Session = Depends(get_db)):
     """
-    Modify an ingredient's name in the database. No other field is allowed to be directly changed.
+    Modify an ingredient's name and unit of measurement in the database. No other field is allowed to be directly changed.
     :param ingredient_id: Ingredient's UUID in String format.
     :param ingredient_data: Pydantic Object with ingredient data.
     :param db: Database Session injected by FastAPI's dependency generator.
@@ -393,22 +398,73 @@ def read_produced_product_by_id(prod_product_id: uuid.UUID, db: Session = Depend
             detail="Product not found"
         )
 
+    # Raise an error if the product is for resale
+    if requested_produced_product.resale:
+        raise HTTPException(
+            status_code=404,
+            detail="The ID provided does not match any produced product"
+        )
+
     # Retrieve its ingredients from Recipes
     stmt = select(dbm.RecipeIngredient).where(dbm.RecipeIngredient.product_id == prod_product_id)
 
     db_ingredients = db.scalars(stmt).all()
 
-    if not db_ingredients:
-        raise HTTPException(
-            status_code=404,
-            detail="Product has no ingredients"
-        )
-
+    # Inject the ingredients to fulfill Response model
     requested_produced_product.ingredients = db_ingredients
 
+    # Ensure response can be built
     response = ProducedProductResponse.model_validate(requested_produced_product, from_attributes=True)
 
+    # Return response
     return response
+
+@app.put("/produced_products/{prod_product_id}", response_model=ProducedProductResponse)
+def update_produced_product(prod_product_id: uuid.UUID, produced_product_data: ProducedProductInput, db: Session = Depends(get_db)):
+    """
+    Modify a produced product's name and ingredients list in the database. No other field is allowed to be directly changed.
+    :param prod_product_id: Produced product's UUID in String format.
+    :param produced_product_data: Pydantic Object with produced product data.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just updated ProducedProductResponse object.
+    """
+    # Retrieve record by Primary Key
+    db_produced_product = db.get(dbm.SaleProduct, prod_product_id)
+
+    # Raise an error if no record for produced product was found
+    if db_produced_product is None or db_produced_product.resale:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found"
+        )
+
+    # For small record sets, the overall performance of delete all old, add all new, is the best
+    # Delete its ingredients from database
+    stmt = delete(dbm.RecipeIngredient).where(dbm.RecipeIngredient.product_id == prod_product_id)
+    db.execute(stmt)
+
+    # Add new ingredient list to database
+    db_ingredients = [
+        dbm.RecipeIngredient(
+            product_id=prod_product_id,
+            ingredient_id=ingredient.ingredient_id,
+            quantity=ingredient.quantity
+        ) for ingredient in produced_product_data.ingredients
+    ]
+    db.add_all(db_ingredients)
+
+    # Save changes
+    db.commit()
+
+    # Inject the ingredients to fulfill Response model
+    db_produced_product.ingredients = db_ingredients
+
+    # Ensure response can be built
+    response = ProducedProductResponse.model_validate(db_produced_product, from_attributes=True)
+
+    # Return response
+    return response
+
 
 """
 Transactions
