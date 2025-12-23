@@ -5,9 +5,13 @@ from fastapi import HTTPException
 from fastapi import FastAPI, Depends
 import uvicorn
 
-# Model imports
-from models import ProductInput, SaleProductResponse, SearchResponse, StockInInput, StockInResult, \
-    StockInResponse, IngredientInput, IngredientResponse, ProducedProductResponse, ProducedProductInput, RecipeResponse
+# Model imports for products
+from models import ProductInput, SaleProductResponse, SearchResponse, IngredientInput, IngredientResponse, \
+    ProducedProductResponse, ProducedProductInput, RecipeResponse
+# Model imports for transactions
+from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult, \
+    InventoryStartInput, InventoryStartResponse, InventoryStartResult, InventoryEndInput, InventoryEndResponse, \
+    InventoryEndResult, ExpenseInput, ExpenseResponse
 import db_models as dbm
 
 # Database imports
@@ -473,11 +477,11 @@ Transactions
 @app.post("/transactions/stock_in", response_model=StockInResult)
 def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_db)):
     """
-    Records a certain amount of a certain product being added to the inventory.
+    Records a certain amount of a certain product being added to the inventory in exchange for money.
     The product must already exist in the database, and be identified by ID.
     :param transaction_data: StockInInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
-    :return: Just created StockInResponse object, containing the full information of registered information.
+    :return: Just created StockInResult object, containing the full information of registered transaction.
     """
     # Check if the product exists on the database
     db_product = db.get(dbm.SaleProduct, transaction_data.product_id)
@@ -513,6 +517,172 @@ def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_d
 
     # Response
     return response
+
+# Sale
+@app.post("/transactions/sale", response_model=SaleResult)
+def perform_sale(transaction_data: SaleInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of a certain product being exchanged for a certain amount of money.
+    The product must already exist in the database and have enough stock.
+    :param transaction_data: SaleInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created SaleResult object, containing the full information of registered transaction.
+    """
+    # Check if the product exists on the database
+    db_product = db.get(dbm.SaleProduct, transaction_data.product_id)
+
+    # Raise an error if no record was found
+    if db_product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found. Transaction is not recorded"
+        )
+
+    # Raise an error if stock is not enough to fulfill the sale
+    if db_product.quantity < transaction_data.quantity_sold:
+        raise HTTPException(
+            status_code=404,
+            detail="Product has not enough stock. Transaction is not recorded"
+        )
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_sale = dbm.SaleRecords(**transaction_data.model_dump())
+
+    # Update product in the database
+    db_product.quantity -= db_sale.quantity_sold
+    db_product.price = db_sale.sale_price  # To be changed, maybe average or something better
+
+    # Once it's been performed, record transaction
+    db.add(db_sale)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = SaleResult(
+        transaction=SaleResponse.model_validate(db_sale, from_attributes=True),
+        product=SaleProductResponse.model_validate(db_product, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
+
+# Inventory Start
+@app.post("/transactions/inventory_start", response_model=InventoryStartResult)
+def perform_inventory_start(transaction_data: InventoryStartInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of a certain analog ingredient being added to the inventory, divided into a certain
+    amount of items with a certain content of the ingredient, measured in a certain unit; all of this
+    in exchange for money.
+    The ingredient must already exist in the database and be tagged as analog. ***ANALOG VERIFICATION NOT YET IMPLEMENTED***
+    :param transaction_data: InventoryStartInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created InventoryStartResult object, containing the full information of registered transaction.
+    """
+    # Check if the product exists on the database
+    db_ingredient = db.get(dbm.Ingredient, transaction_data.product_id)
+
+    # Raise an error if no record was found
+    if db_ingredient is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Ingredient not found. Transaction is not recorded"
+        )
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_inventory_start = dbm.InventoryStartRecords(**transaction_data.model_dump())
+
+    # Update product in the database
+    db_ingredient.quantity += db_inventory_start.quantity_received
+    db_ingredient.content_per_unit = db_inventory_start.content
+    db_ingredient.cost = db_inventory_start.unit_cost  # To be changed, maybe average or something better
+
+    # Once it's been performed, record transaction
+    db.add(db_inventory_start)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = InventoryStartResult(
+        transaction=InventoryStartResponse.model_validate(db_inventory_start, from_attributes=True),
+        ingredient=IngredientResponse.model_validate(db_ingredient, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
+
+# Inventory End
+@app.post("/transactions/inventory_end", response_model=InventoryEndResult)
+def perform_inventory_start(transaction_data: InventoryEndInput, db: Session = Depends(get_db)):
+    """
+    Records the moment when an Ingredient runs out, with its respective reference to the moment it was added.
+    The ingredient must already exist in the database and be tagged as analog. ***ANALOG VERIFICATION NOT YET IMPLEMENTED***
+    An InventoryStart transaction for the specified product has to exist in the database.
+    :param transaction_data: InventoryEndInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created InventoryEndResult object, containing the full information of registered transaction.
+    """
+    # Check if the product exists on the database
+    db_start = db.get(dbm.InventoryStartRecords, transaction_data.start_id)
+
+    # Raise an error if no record was found
+    if db_start is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Inventory Start not found. Transaction is not recorded"
+        )
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_inventory_end = dbm.InventoryEndRecords(**transaction_data.model_dump())
+
+    # Update product in the database
+    db_start.ingredient.quantity = 0.0
+
+    # Once it's been performed, record transaction
+    db.add(db_inventory_end)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = InventoryEndResult(
+        transaction=InventoryEndResponse.model_validate(db_inventory_end, from_attributes=True),
+        start=InventoryStartResponse.model_validate(db_start, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
+
+@app.post("/transactions/expense", response_model=ExpenseResponse)
+def perform_expense(transaction_data: ExpenseInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of money being spent on anything that is not a Product or an Ingredient.
+    A detailed description is needed for this transaction to justify why it happened,
+    :param transaction_data: ExpenseInput object, containing user defined information.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created ExpenseResponse object, containing the full information of registered transaction.
+    """
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_expense = dbm.ExpenseRecords(**transaction_data.model_dump())
+
+    # Record transaction
+    db.add(db_expense)
+
+    # Save changes
+    db.commit()
+
+    # Return response
+    return db_expense
 
 if __name__ == "__main__":
     # If this script is directly run, uvicorn server starts

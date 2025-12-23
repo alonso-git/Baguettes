@@ -68,7 +68,7 @@ class IngredientResponse(ProductResponse):
         if self.content_per_unit <= 0:
             return 0.0
 
-        return self.cost / self.content_per_item
+        return self.cost / self.content_per_unit
 
 class ProducedProductResponse(SaleProductResponse):
     # Internally produced products
@@ -116,7 +116,7 @@ class InventoryEndInput(BaseTransactionInput):
 # Financial movements
 class ExpenseInput(BaseTransactionInput):
     # Money spent for some reason that is not buying products
-    description: str = Field(..., min_length=10, max_length=50)
+    description: str = Field(..., min_length=10, max_length=150)
     cost: float = Field(..., gt=0)
 
 """
@@ -197,3 +197,15 @@ Transactions' results
 class StockInResult(BaseModel):
     transaction: StockInResponse
     product: SaleProductResponse
+
+class SaleResult(BaseModel):
+    transaction: SaleResponse
+    product: SaleProductResponse
+
+class InventoryStartResult(BaseModel):
+    transaction: InventoryStartResponse
+    ingredient: IngredientResponse
+
+class InventoryEndResult(BaseModel):
+    transaction: InventoryEndResponse
+    start: InventoryStartResponse
