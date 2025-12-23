@@ -205,3 +205,7 @@ class SaleResult(BaseModel):
 class InventoryStartResult(BaseModel):
     transaction: InventoryStartResponse
     ingredient: IngredientResponse
+
+class InventoryEndResult(BaseModel):
+    transaction: InventoryEndResponse
+    start: InventoryStartResponse
