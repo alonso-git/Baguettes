@@ -11,7 +11,7 @@ from models import ProductInput, SaleProductResponse, SearchResponse, Ingredient
 # Model imports for transactions
 from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult, \
     InventoryStartInput, InventoryStartResponse, InventoryStartResult, InventoryEndInput, InventoryEndResponse, \
-    InventoryEndResult
+    InventoryEndResult, ExpenseInput, ExpenseResponse
 import db_models as dbm
 
 # Database imports
@@ -627,7 +627,7 @@ def perform_inventory_start(transaction_data: InventoryEndInput, db: Session = D
     An InventoryStart transaction for the specified product has to exist in the database.
     :param transaction_data: InventoryEndInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
-    :return: Just created InventoryEndResult object, containing the full information of registered information.
+    :return: Just created InventoryEndResult object, containing the full information of registered transaction.
     """
     # Check if the product exists on the database
     db_start = db.get(dbm.InventoryStartRecords, transaction_data.start_id)
@@ -663,6 +663,26 @@ def perform_inventory_start(transaction_data: InventoryEndInput, db: Session = D
     # Response
     return response
 
+@app.post("/transactions/expense", response_model=ExpenseResponse)
+def perform_expense(transaction_data: ExpenseInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of money being spent on anything that is not a Product or an Ingredient.
+    A detailed description is needed for this transaction to justify why it happened,
+    :param transaction_data: ExpenseInput object, containing user defined information.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created ExpenseResponse object, containing the full information of registered transaction.
+    """
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_expense = dbm.ExpenseRecords(**transaction_data.model_dump())
+
+    # Record transaction
+    db.add(db_expense)
+
+    # Save changes
+    db.commit()
+
+    # Return response
+    return db_expense
 
 if __name__ == "__main__":
     # If this script is directly run, uvicorn server starts

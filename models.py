@@ -116,7 +116,7 @@ class InventoryEndInput(BaseTransactionInput):
 # Financial movements
 class ExpenseInput(BaseTransactionInput):
     # Money spent for some reason that is not buying products
-    description: str = Field(..., min_length=10, max_length=50)
+    description: str = Field(..., min_length=10, max_length=150)
     cost: float = Field(..., gt=0)
 
 """
