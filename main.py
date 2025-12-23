@@ -9,7 +9,8 @@ import uvicorn
 from models import ProductInput, SaleProductResponse, SearchResponse, IngredientInput, IngredientResponse, \
     ProducedProductResponse, ProducedProductInput, RecipeResponse
 # Model imports for transactions
-from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult
+from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult, \
+    InventoryStartInput, InventoryStartResponse, InventoryStartResult
 import db_models as dbm
 
 # Database imports
@@ -475,7 +476,7 @@ Transactions
 @app.post("/transactions/stock_in", response_model=StockInResult)
 def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_db)):
     """
-    Records a certain amount of a certain product being added to the inventory.
+    Records a certain amount of a certain product being added to the inventory in exchange for money.
     The product must already exist in the database, and be identified by ID.
     :param transaction_data: StockInInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
@@ -568,6 +569,52 @@ def perform_sale(transaction_data: SaleInput, db: Session = Depends(get_db)):
     # Response
     return response
 
+@app.post("/transactions/inventory_start")
+def perform_inventory_start(transaction_data: InventoryStartInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of a certain analog ingredient being added to the inventory, divided into a certain
+    amount of items with a certain content of the ingredient, measured in a certain unit; all of this
+    in exchange for money.
+    The ingredient must already exist in the database and be tagged as analog. ***ANALOG VERIFICATION NOT YET IMPLEMENTED***
+    :param transaction_data: SaleInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created SaleResponse object, containing the full information of registered information.
+    """
+    # Check if the product exists on the database
+    db_ingredient = db.get(dbm.Ingredient, transaction_data.product_id)
+
+    # Raise an error if no record was found
+    if db_ingredient is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Ingredient not found. Transaction is not recorded"
+        )
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_inventory_start = dbm.InventoryStartRecords(**transaction_data.model_dump())
+
+    # Update product in the database
+    db_ingredient.quantity += db_inventory_start.quantity_received
+    db_ingredient.content_per_unit = db_inventory_start.content
+    db_ingredient.cost = db_inventory_start.unit_cost  # To be changed, maybe average or something better
+
+    # Once it's been performed, record transaction
+    db.add(db_inventory_start)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = InventoryStartResult(
+        transaction=InventoryStartResponse.model_validate(db_inventory_start, from_attributes=True),
+        ingredient=IngredientResponse.model_validate(db_ingredient, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
 
 if __name__ == "__main__":
     # If this script is directly run, uvicorn server starts

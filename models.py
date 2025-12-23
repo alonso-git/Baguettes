@@ -68,7 +68,7 @@ class IngredientResponse(ProductResponse):
         if self.content_per_unit <= 0:
             return 0.0
 
-        return self.cost / self.content_per_item
+        return self.cost / self.content_per_unit
 
 class ProducedProductResponse(SaleProductResponse):
     # Internally produced products
@@ -201,3 +201,7 @@ class StockInResult(BaseModel):
 class SaleResult(BaseModel):
     transaction: SaleResponse
     product: SaleProductResponse
+
+class InventoryStartResult(BaseModel):
+    transaction: InventoryStartResponse
+    ingredient: IngredientResponse
