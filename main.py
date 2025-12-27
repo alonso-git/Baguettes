@@ -71,25 +71,6 @@ def create_product(product_data: ProductInput, db: Session = Depends(get_db)):
     return db_product
 
 # READ
-@app.get("/products", response_model=list[SaleProductResponse])
-def read_products(db: Session = Depends(get_db)):
-    """
-    ***TO BE REMOVED/MODIFIED: This allows access to all data without restriction, must not be available***
-    Read every product record (full inventory) in the database.
-    No filter or search criteria are applied.
-
-    :param db: Database Session injected by FastAPI's dependency generator.
-    :return: List of all products recorded in the database, represented with ProductResponse objects.
-    """
-    # Create query statement
-    stmt = select(dbm.SaleProduct)
-
-    # Scalars function is suitable for list-shaped data (like all records of a SINGLE table)
-    products = db.scalars(stmt)
-
-    # Return all records
-    return products
-
 @app.get("/products/{product_id}", response_model=SaleProductResponse)
 def read_product_by_id(product_id: uuid.UUID, db: Session = Depends(get_db)):
     """
