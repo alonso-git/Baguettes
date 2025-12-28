@@ -90,13 +90,17 @@ class ProductionInput(ProductTransactionInput):
     quantity_produced: int = Field(..., gt=0)
 
 class LotStockInInput(ProductTransactionInput):
-    # Analog products get in (expense)
+    # Analog products get in inventory
     quantity_received: float = Field(..., gt=0)
     unit_cost: float = Field(..., ge=0)
     content: float = Field(..., gt=0)
 
+class LotOpenInput(BaseTransactionInput):
+    # Analog product's usage starts
+    start_id: uuid.UUID = Field(...)
+
 class LotEndInput(BaseTransactionInput):
-    # Analog products get out (A discrete product is created/gets in)
+    # Analog product runs out
     start_id: uuid.UUID = Field(...)
 
 # Financial movements
@@ -107,6 +111,7 @@ class ExpenseInput(BaseTransactionInput):
 
 """
 Search transactions
+***UNUSED. Check it out***
 """
 class BaseTransactionSearch(BaseModel):
     # Discriminates what kind of transaction it is searching for
@@ -167,8 +172,12 @@ class LotStockInResponse(ProductTransactionResponse):
     unit_cost: float
     content: float
 
+class LotOpenResponse(BaseTransactionResponse):
+    # Analog product's usage starts
+    start_id: uuid.UUID = Field(...)
+
 class LotEndResponse(BaseTransactionResponse):
-    # Analog products get out (A discrete product is created/gets in)
+    # Analog product runs out
     start_id: uuid.UUID
 
 # Financial movements
