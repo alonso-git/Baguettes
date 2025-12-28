@@ -7,7 +7,7 @@ import uvicorn
 
 # Model imports for products
 from models import ProductInput, SaleProductResponse, SearchResponse, IngredientInput, IngredientResponse, \
-    ProducedProductResponse, ProducedProductInput, RecipeResponse
+    ProducedProductResponse, ProducedProductInput
 # Model imports for transactions
 from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult, \
     LotStockInInput, LotStockInResponse, LotStockInResult, LotEndInput, LotEndResponse, \
@@ -352,9 +352,7 @@ def create_produced_product(produced_product_data: ProducedProductInput, db: Ses
     db.add_all(db_ingredients)
     db.flush()
 
-    response_ingredients = [RecipeResponse.model_validate(ingredient, from_attributes=True) for ingredient in db_ingredients]
-
-    db_produced_product.ingredients = response_ingredients
+    db_produced_product.ingredients = db_ingredients
 
     response = ProducedProductResponse.model_validate(db_produced_product, from_attributes=True)
 
