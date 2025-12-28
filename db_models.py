@@ -52,6 +52,7 @@ class SaleProduct(BaseProduct):
     stock_in_records: Mapped[list["StockInRecords"]] = relationship(back_populates="product")
     sale_records: Mapped[list["SaleRecords"]] = relationship(back_populates="product")
     production_records: Mapped[list["ProductionRecords"]] = relationship(back_populates="product")
+    loss_records: Mapped[list["LossRecords"]] = relationship(back_populates="product")
 
 class Ingredient(BaseProduct):
     """
@@ -66,9 +67,8 @@ class Ingredient(BaseProduct):
 
     # Relationship fields. As the relationship is One to Many, list is used (relationship holds several registers)
     used_in: Mapped[list["RecipeIngredient"]] = relationship(back_populates="ingredient")
-
     lot_stock_in_records: Mapped[list["LotStockInRecords"]] = relationship(back_populates="ingredient")
-
+    waste_records: Mapped[list["WasteRecords"]] = relationship(back_populates="ingredient")
 
 class RecipeIngredient(Base):
     """
@@ -176,6 +176,20 @@ class SaleRecords(ProductTransaction):
     # Relationship with related fields
     product: Mapped["SaleProduct"] = relationship(back_populates="sale_records")
 
+class LossRecords(ProductTransaction):
+    """
+    Loss transactions' table
+    It holds the records for any Sale Product that is lost (consumed without any money getting in)
+    """
+    __tablename__ = "loss_records"
+
+    # Specific attributes
+    description: Mapped[str] = mapped_column(String)
+    quantity_lost: Mapped[int] = mapped_column(Integer)
+
+    # Relationship with related fields
+    product: Mapped["SaleProduct"] = relationship(back_populates="loss_records")
+
 class ProductionRecords(ProductTransaction):
     """
     Production transactions' table
@@ -224,7 +238,6 @@ class LotOpenRecords(BaseTransaction):
     # Relationship with related fields
     lot_stock_in: Mapped["LotStockInRecords"] = relationship(back_populates="lot_open")
 
-
 class LotEndRecords(BaseTransaction):
     """
     Lot end transactions' table
@@ -241,6 +254,19 @@ class LotEndRecords(BaseTransaction):
     # Relationship with related fields
     lot_stock_in: Mapped["LotStockInRecords"] = relationship(back_populates="lot_end")
 
+class WasteRecords(IngredientTransaction):
+    """
+    Waste transactions' table
+    It holds the records for any event of an Ingredient being wasted (consumed but not in a Production event)
+    """
+    __tablename__ = "waste_records"
+
+    # Specific attributes
+    description: Mapped[str] = mapped_column(String)
+    quantity_wasted: Mapped[float] = mapped_column(Float)
+
+    # Relationship with related fields
+    ingredient: Mapped["Ingredient"] = relationship(back_populates="waste_records")
 
 class ExpenseRecords(BaseTransaction):
     """

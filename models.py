@@ -84,6 +84,11 @@ class SaleInput(ProductTransactionInput):
     quantity_sold: int = Field(..., gt=0)
     sale_price: float = Field(..., ge=0)
 
+class LossInput(ProductTransactionInput):
+    # Discrete products get out without money getting in (loss)
+    description: str = Field(..., min_length=10, max_length=150)
+    quantity_lost: int = Field(..., gt=0)
+
 # Analog transactions (for Ingredients and ProducedProducts)
 class ProductionInput(ProductTransactionInput):
     # Convert Ingredients into ProducedProducts (analog to discrete)
@@ -102,6 +107,11 @@ class LotOpenInput(BaseTransactionInput):
 class LotEndInput(BaseTransactionInput):
     # Analog product runs out
     start_id: uuid.UUID = Field(...)
+
+class WasteInput(ProductTransactionInput):
+    # Analog product is wasted, consumed but not in a Production event
+    description: str = Field(..., min_length=10, max_length=150)
+    quantity_wasted: float = Field(..., gt=0)
 
 # Financial movements
 class ExpenseInput(BaseTransactionInput):
@@ -161,6 +171,11 @@ class SaleResponse(ProductTransactionResponse):
     quantity_sold: int
     sale_price: float
 
+class LossResponse(ProductTransactionResponse):
+    # Discrete products get out without money getting in (loss)
+    description: str
+    quantity_lost: int
+
 # Analog transactions (for Ingredients and ProducedProducts)
 class ProductionResponse(ProductTransactionResponse):
     # Convert Ingredients into ProducedProducts (analog to discrete)
@@ -171,6 +186,7 @@ class LotStockInResponse(ProductTransactionResponse):
     quantity_received: float
     unit_cost: float
     content: float
+    status: str
 
 class LotOpenResponse(BaseTransactionResponse):
     # Analog product's usage starts
@@ -179,6 +195,11 @@ class LotOpenResponse(BaseTransactionResponse):
 class LotEndResponse(BaseTransactionResponse):
     # Analog product runs out
     start_id: uuid.UUID
+
+class WasteResponse(BaseTransactionResponse):
+    # Analog product is wasted, consumed but not in a Production event
+    description: str
+    quantity_wasted: float
 
 # Financial movements
 class ExpenseResponse(BaseTransactionResponse):
