@@ -32,7 +32,6 @@ class BaseProduct(Base):
 
     # Common attributes
     name: Mapped[str] = mapped_column(String(50))
-    cost: Mapped[float] = mapped_column(Float, default=0.0)
     quantity: Mapped[float] = mapped_column(Float, default=0.0)
 
 class SaleProduct(BaseProduct):
@@ -43,7 +42,7 @@ class SaleProduct(BaseProduct):
     __tablename__ = "products"
 
     # Specific attributes
-    price: Mapped[float] = mapped_column(Float, default=0.0)
+    listing_price: Mapped[float] = mapped_column(Float)
     resale: Mapped[bool] = mapped_column(default=True)
 
     # This is NOT an SQL field, is a logic relationship that allows to access related data easily
@@ -155,8 +154,6 @@ class StockInRecords(ProductTransaction):
     """
     __tablename__ = "stock_in_records" # This does translate into a SQL
 
-    _transaction_type_literal = "STOCK_IN" # Makes each transaction return its own type
-
     # Specific attributes
     quantity_received: Mapped[int] = mapped_column(Integer)
     unit_cost: Mapped[float] = mapped_column(Float)
@@ -170,8 +167,6 @@ class SaleRecords(ProductTransaction):
     It holds the records for any exchange of Sale Products for money
     """
     __tablename__ = "sale_records"
-
-    _transaction_type_literal = "SALE"
 
     # Specific attributes
     quantity_sold: Mapped[int] = mapped_column(Integer)
@@ -188,8 +183,6 @@ class ProductionRecords(ProductTransaction):
     """
     __tablename__ = "production_records"
 
-    _transaction_type_literal = "PRODUCTION"
-
     # Specific attributes
     quantity_produced: Mapped[int] = mapped_column(Integer)
 
@@ -202,8 +195,6 @@ class InventoryStartRecords(IngredientTransaction):
     It holds the records for any event of an Ingredient being bought and its consumption starting
     """
     __tablename__ = "inventory_start_records"
-
-    _transaction_type_literal = "INVENTORY_START"
 
     # Specific attributes
     quantity_received: Mapped[int] = mapped_column(Integer)
@@ -221,8 +212,6 @@ class InventoryEndRecords(BaseTransaction):
     """
     __tablename__ = "inventory_end_records"
 
-    _transaction_type_literal = "INVENTORY_END"
-
     # Specific attributes
     start_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -239,8 +228,6 @@ class ExpenseRecords(BaseTransaction):
     It holds the records for any event of money getting out for any other reason than buying Products or Ingredients
     """
     __tablename__ = "expense_records"
-
-    _transaction_type_literal = "EXPENSE"
 
     # Specific attributes
     description: Mapped[str] = mapped_column(String)
