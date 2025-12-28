@@ -89,13 +89,13 @@ class ProductionInput(ProductTransactionInput):
     # Convert Ingredients into ProducedProducts (analog to discrete)
     quantity_produced: int = Field(..., gt=0)
 
-class InventoryStartInput(ProductTransactionInput):
+class LotStockInInput(ProductTransactionInput):
     # Analog products get in (expense)
     quantity_received: float = Field(..., gt=0)
     unit_cost: float = Field(..., ge=0)
     content: float = Field(..., gt=0)
 
-class InventoryEndInput(BaseTransactionInput):
+class LotEndInput(BaseTransactionInput):
     # Analog products get out (A discrete product is created/gets in)
     start_id: uuid.UUID = Field(...)
 
@@ -161,13 +161,13 @@ class ProductionResponse(ProductTransactionResponse):
     # Convert Ingredients into ProducedProducts (analog to discrete)
     quantity_produced: int
 
-class InventoryStartResponse(ProductTransactionResponse):
+class LotStockInResponse(ProductTransactionResponse):
     # Analog products get in (expense)
     quantity_received: float
     unit_cost: float
     content: float
 
-class InventoryEndResponse(BaseTransactionResponse):
+class LotEndResponse(BaseTransactionResponse):
     # Analog products get out (A discrete product is created/gets in)
     start_id: uuid.UUID
 
@@ -188,10 +188,10 @@ class SaleResult(BaseModel):
     transaction: SaleResponse
     product: SaleProductResponse
 
-class InventoryStartResult(BaseModel):
-    transaction: InventoryStartResponse
+class LotStockInResult(BaseModel):
+    transaction: LotStockInResponse
     ingredient: IngredientResponse
 
-class InventoryEndResult(BaseModel):
-    transaction: InventoryEndResponse
-    start: InventoryStartResponse
+class LotEndResult(BaseModel):
+    transaction: LotEndResponse
+    start: LotStockInResponse

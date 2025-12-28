@@ -10,8 +10,8 @@ from models import ProductInput, SaleProductResponse, SearchResponse, Ingredient
     ProducedProductResponse, ProducedProductInput, RecipeResponse
 # Model imports for transactions
 from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult, \
-    InventoryStartInput, InventoryStartResponse, InventoryStartResult, InventoryEndInput, InventoryEndResponse, \
-    InventoryEndResult, ExpenseInput, ExpenseResponse
+    LotStockInInput, LotStockInResponse, LotStockInResult, LotEndInput, LotEndResponse, \
+    LotEndResult, ExpenseInput, ExpenseResponse
 import db_models as dbm
 
 # Database imports
@@ -550,16 +550,16 @@ def perform_sale(transaction_data: SaleInput, db: Session = Depends(get_db)):
     return response
 
 # Inventory Start
-@app.post("/transactions/inventory_start", response_model=InventoryStartResult)
-def perform_inventory_start(transaction_data: InventoryStartInput, db: Session = Depends(get_db)):
+@app.post("/transactions/inventory_start", response_model=LotStockInResult)
+def perform_inventory_start(transaction_data: LotStockInInput, db: Session = Depends(get_db)):
     """
     Records a certain amount of a certain analog ingredient being added to the inventory, divided into a certain
     amount of items with a certain content of the ingredient, measured in a certain unit; all of this
     in exchange for money.
     The ingredient must already exist in the database and be tagged as analog. ***ANALOG VERIFICATION NOT YET IMPLEMENTED***
-    :param transaction_data: InventoryStartInput object, containing user defined information for transaction.
+    :param transaction_data: LotStockInInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
-    :return: Just created InventoryStartResult object, containing the full information of registered transaction.
+    :return: Just created LotStockInResult object, containing the full information of registered transaction.
     """
     # Check if the product exists on the database
     db_ingredient = db.get(dbm.Ingredient, transaction_data.product_id)
@@ -572,7 +572,7 @@ def perform_inventory_start(transaction_data: InventoryStartInput, db: Session =
         )
 
     # Convert input model into a dictionary, dereference it and parse to DB model
-    db_inventory_start = dbm.InventoryStartRecords(**transaction_data.model_dump())
+    db_inventory_start = dbm.LotStockInRecords(**transaction_data.model_dump())
 
     # Update product in the database
     db_ingredient.quantity += db_inventory_start.quantity_received
@@ -585,8 +585,8 @@ def perform_inventory_start(transaction_data: InventoryStartInput, db: Session =
     db.flush()
 
     # Build response
-    response = InventoryStartResult(
-        transaction=InventoryStartResponse.model_validate(db_inventory_start, from_attributes=True),
+    response = LotStockInResult(
+        transaction=LotStockInResponse.model_validate(db_inventory_start, from_attributes=True),
         ingredient=IngredientResponse.model_validate(db_ingredient, from_attributes=True)
     )
 
@@ -597,18 +597,18 @@ def perform_inventory_start(transaction_data: InventoryStartInput, db: Session =
     return response
 
 # Inventory End
-@app.post("/transactions/inventory_end", response_model=InventoryEndResult)
-def perform_inventory_start(transaction_data: InventoryEndInput, db: Session = Depends(get_db)):
+@app.post("/transactions/inventory_end", response_model=LotEndResult)
+def perform_inventory_start(transaction_data: LotEndInput, db: Session = Depends(get_db)):
     """
     Records the moment when an Ingredient runs out, with its respective reference to the moment it was added.
     The ingredient must already exist in the database and be tagged as analog. ***ANALOG VERIFICATION NOT YET IMPLEMENTED***
-    An InventoryStart transaction for the specified product has to exist in the database.
-    :param transaction_data: InventoryEndInput object, containing user defined information for transaction.
+    An LotStockIn transaction for the specified product has to exist in the database.
+    :param transaction_data: LotEndInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
-    :return: Just created InventoryEndResult object, containing the full information of registered transaction.
+    :return: Just created LotEndResult object, containing the full information of registered transaction.
     """
     # Check if the product exists on the database
-    db_start = db.get(dbm.InventoryStartRecords, transaction_data.start_id)
+    db_start = db.get(dbm.LotStockInRecords, transaction_data.start_id)
 
     # Raise an error if no record was found
     if db_start is None:
@@ -618,7 +618,7 @@ def perform_inventory_start(transaction_data: InventoryEndInput, db: Session = D
         )
 
     # Convert input model into a dictionary, dereference it and parse to DB model
-    db_inventory_end = dbm.InventoryEndRecords(**transaction_data.model_dump())
+    db_inventory_end = dbm.LotEndRecords(**transaction_data.model_dump())
 
     # Update product in the database
     db_start.ingredient.quantity = 0.0
@@ -630,9 +630,9 @@ def perform_inventory_start(transaction_data: InventoryEndInput, db: Session = D
     db.flush()
 
     # Build response
-    response = InventoryEndResult(
-        transaction=InventoryEndResponse.model_validate(db_inventory_end, from_attributes=True),
-        start=InventoryStartResponse.model_validate(db_start, from_attributes=True)
+    response = LotEndResult(
+        transaction=LotEndResponse.model_validate(db_inventory_end, from_attributes=True),
+        start=LotStockInResponse.model_validate(db_start, from_attributes=True)
     )
 
     # Save changes
