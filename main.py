@@ -479,7 +479,6 @@ def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_d
 
     # Update product in the database
     db_product.quantity += db_stock_in.quantity_received
-    db_product.cost = db_stock_in.unit_cost # To be changed, maybe average or something better
 
     # Once it's been performed, record transaction
     db.add(db_stock_in)
@@ -531,7 +530,6 @@ def perform_sale(transaction_data: SaleInput, db: Session = Depends(get_db)):
 
     # Update product in the database
     db_product.quantity -= db_sale.quantity_sold
-    db_product.price = db_sale.sale_price  # To be changed, maybe average or something better
 
     # Once it's been performed, record transaction
     db.add(db_sale)
@@ -579,7 +577,6 @@ def perform_inventory_start(transaction_data: InventoryStartInput, db: Session =
     # Update product in the database
     db_ingredient.quantity += db_inventory_start.quantity_received
     db_ingredient.content_per_unit = db_inventory_start.content
-    db_ingredient.cost = db_inventory_start.unit_cost  # To be changed, maybe average or something better
 
     # Once it's been performed, record transaction
     db.add(db_inventory_start)
