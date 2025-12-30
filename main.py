@@ -1,6 +1,7 @@
 # Architecture imports
 import uuid
 from fastapi import HTTPException
+from domain import LotStatus
 
 from fastapi import FastAPI, Depends
 import uvicorn
@@ -10,8 +11,8 @@ from models import ProductInput, SaleProductResponse, SearchResponse, Ingredient
     ProducedProductResponse, ProducedProductInput
 # Model imports for transactions
 from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult, \
-    LotStockInInput, LotStockInResponse, LotStockInResult, LotEndInput, LotEndResponse, \
-    LotEndResult, ExpenseInput, ExpenseResponse
+    LossInput, LossResponse, LossResult, LotStockInInput, LotStockInResponse, LotStockInResult, \
+    LotOpenInput, LotOpenResponse, LotOpenResult, LotEndInput, LotEndResponse, LotEndResult, ExpenseInput, ExpenseResponse
 import db_models as dbm
 
 # Database imports
@@ -547,14 +548,64 @@ def perform_sale(transaction_data: SaleInput, db: Session = Depends(get_db)):
     # Response
     return response
 
+@app.post("/transactions/loss", response_model=LossResult)
+def perform_loss(transaction_data: LossInput, db: Session = Depends(get_db)):
+    """
+    Records a certain amount of a certain product being consumed without any money getting in.
+    The product must already exist in the database and have enough stock.
+    :param transaction_data: LossInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created LossResponse object, containing the full information of registered transaction.
+    """
+    # Check if the product exists on the database
+    db_product = db.get(dbm.SaleProduct, transaction_data.product_id)
+
+    # Raise an error if no record was found
+    if db_product is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found. Transaction is not recorded"
+        )
+
+    # Raise an error if stock is not enough to fulfill the sale
+    if db_product.quantity < transaction_data.quantity_lost:
+        raise HTTPException(
+            status_code=404,
+            detail="Product has not enough stock. Transaction is not recorded"
+        )
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_loss = dbm.LossRecords(**transaction_data.model_dump())
+
+    # Update product in the database
+    db_product.quantity -= db_loss.quantity_lost
+
+    # Once it's been performed, record transaction
+    db.add(db_loss)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = LossResult(
+        transaction=LossResponse.model_validate(db_loss, from_attributes=True),
+        product=SaleProductResponse.model_validate(db_product, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
+
 # Inventory Start
-@app.post("/transactions/inventory_start", response_model=LotStockInResult)
-def perform_inventory_start(transaction_data: LotStockInInput, db: Session = Depends(get_db)):
+@app.post("/transactions/lot_stock_in", response_model=LotStockInResult)
+def perform_lot_stock_in(transaction_data: LotStockInInput, db: Session = Depends(get_db)):
     """
     Records a certain amount of a certain analog ingredient being added to the inventory, divided into a certain
     amount of items with a certain content of the ingredient, measured in a certain unit; all of this
     in exchange for money.
-    The ingredient must already exist in the database and be tagged as analog. ***ANALOG VERIFICATION NOT YET IMPLEMENTED***
+    The ingredient must already exist in the database.
     :param transaction_data: LotStockInInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
     :return: Just created LotStockInResult object, containing the full information of registered transaction.
@@ -594,42 +645,107 @@ def perform_inventory_start(transaction_data: LotStockInInput, db: Session = Dep
     # Response
     return response
 
-# Inventory End
-@app.post("/transactions/inventory_end", response_model=LotEndResult)
-def perform_inventory_start(transaction_data: LotEndInput, db: Session = Depends(get_db)):
+@app.post("/transactions/lot_open", response_model="")
+def perform_lot_open(transaction_data: LotOpenInput, db: Session = Depends(get_db)):
     """
-    Records the moment when an Ingredient runs out, with its respective reference to the moment it was added.
-    The ingredient must already exist in the database and be tagged as analog. ***ANALOG VERIFICATION NOT YET IMPLEMENTED***
-    An LotStockIn transaction for the specified product has to exist in the database.
-    :param transaction_data: LotEndInput object, containing user defined information for transaction.
+    Records the moment when an Ingredient lot begins its consumption, with its respective reference to the
+    moment it was acquired.
+    The ingredient must already exist in the database.
+    A LotStockIn transaction for the specified lot has to exist in the database.
+    :param transaction_data: LotOpenInput object, containing user defined information for transaction.
     :param db: Database Session injected by FastAPI's dependency generator.
-    :return: Just created LotEndResult object, containing the full information of registered transaction.
+    :return: Just created LotOpenResult object, containing the full information of registered transaction.
     """
-    # Check if the product exists on the database
+    # Check if the transaction exists on the database
     db_start = db.get(dbm.LotStockInRecords, transaction_data.start_id)
 
     # Raise an error if no record was found
     if db_start is None:
         raise HTTPException(
             status_code=404,
-            detail="Inventory Start not found. Transaction is not recorded"
+            detail="Lot Stock In not found. Transaction is not recorded"
         )
 
+    # Raise an error if Lot is already opened
+    if db_start.lot_open:
+        raise HTTPException(
+            status_code=404,
+            detail="Lot already opened. Transaction is not recorded"
+        )
+
+
+
+    db_start.status = LotStatus.OPENED
+
     # Convert input model into a dictionary, dereference it and parse to DB model
-    db_inventory_end = dbm.LotEndRecords(**transaction_data.model_dump())
+    db_open = dbm.LotOpenRecords(**transaction_data.model_dump())
+
+    # Once it's been performed, record transaction
+    db.add(db_open)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = LotOpenResult(
+        transaction=LotOpenResponse.model_validate(db_open, from_attributes=True),
+        start=LotStockInResponse.model_validate(db_start, from_attributes=True),
+        ingredient=IngredientResponse.model_validate(db_start.ingredient, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+# Inventory End
+@app.post("/transactions/lot_end", response_model=LotEndResult)
+def perform_lot_end(transaction_data: LotEndInput, db: Session = Depends(get_db)):
+    """
+    Records the moment when an Ingredient runs out, with its respective reference to the moment it was acquired.
+    The ingredient must already exist in the database.
+    A LotStockIn and LotOpen transaction for the specified lot has to exist in the database.
+    :param transaction_data: LotEndInput object, containing user defined information for transaction.
+    :param db: Database Session injected by FastAPI's dependency generator.
+    :return: Just created LotEndResult object, containing the full information of registered transaction.
+    """
+    # Check if the transaction exists on the database
+    db_start = db.get(dbm.LotStockInRecords, transaction_data.start_id)
+
+    # Raise an error if no record was found
+    if db_start is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Lot Stock In not found. Transaction is not recorded"
+        )
+
+    if not db_start.lot_open:
+        raise HTTPException(
+            status_code=404,
+            detail="Lot is still sealed. Transaction is not recorded"
+        )
+
+    if db_start.lot_end:
+        raise HTTPException(
+            status_code=404,
+            detail="Lot is already closed. Transaction is not recorded"
+        )
+
+    db_start.status = LotStatus.EXHAUSTED
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_end = dbm.LotEndRecords(**transaction_data.model_dump())
 
     # Update product in the database
     db_start.ingredient.quantity = 0.0
 
     # Once it's been performed, record transaction
-    db.add(db_inventory_end)
+    db.add(db_end)
 
     # Makes sure data can be correctly stored
     db.flush()
 
     # Build response
     response = LotEndResult(
-        transaction=LotEndResponse.model_validate(db_inventory_end, from_attributes=True),
+        transaction=LotEndResponse.model_validate(db_end, from_attributes=True),
         start=LotStockInResponse.model_validate(db_start, from_attributes=True)
     )
 
