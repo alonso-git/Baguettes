@@ -218,8 +218,17 @@ class SaleResult(BaseModel):
     transaction: SaleResponse
     product: SaleProductResponse
 
+class LossResult(BaseModel):
+    transaction: LossResponse
+    product: SaleProductResponse
+
 class LotStockInResult(BaseModel):
     transaction: LotStockInResponse
+    ingredient: IngredientResponse
+
+class LotOpenResult(BaseModel):
+    transaction: LotOpenResponse
+    start: LotStockInResponse
     ingredient: IngredientResponse
 
 class LotEndResult(BaseModel):
