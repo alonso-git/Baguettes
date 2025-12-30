@@ -1,7 +1,7 @@
 # Python imports
 import uuid
 from datetime import datetime
-from domain import InventoryStartStatus as St
+from domain import LotStatus
 
 # SQLAlchemy imports
 from sqlalchemy import Integer, String, Float, ForeignKey, DateTime  # Column and its datatypes
@@ -215,7 +215,7 @@ class LotStockInRecords(IngredientTransaction):
     quantity_received: Mapped[int] = mapped_column(Integer)
     unit_cost: Mapped[float] = mapped_column(Float)
     content: Mapped[float] = mapped_column(Float)
-    status: Mapped[str] = mapped_column(default=St.SEALED)
+    status: Mapped[str] = mapped_column(default=LotStatus.SEALED)
 
     # Relationship with related fields
     lot_open: Mapped["LotOpenRecords"] = relationship(back_populates="lot_stock_in")
