@@ -234,3 +234,7 @@ class LotOpenResult(BaseModel):
 class LotEndResult(BaseModel):
     transaction: LotEndResponse
     start: LotStockInResponse
+
+class WasteResult(BaseModel):
+    transaction: WasteResponse
+    ingredient: IngredientResponse

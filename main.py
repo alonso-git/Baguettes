@@ -12,7 +12,8 @@ from models import ProductInput, SaleProductResponse, SearchResponse, Ingredient
 # Model imports for transactions
 from models import StockInInput, StockInResponse, StockInResult, SaleInput, SaleResponse, SaleResult, \
     LossInput, LossResponse, LossResult, LotStockInInput, LotStockInResponse, LotStockInResult, \
-    LotOpenInput, LotOpenResponse, LotOpenResult, LotEndInput, LotEndResponse, LotEndResult, ExpenseInput, ExpenseResponse
+    LotOpenInput, LotOpenResponse, LotOpenResult, LotEndInput, LotEndResponse, LotEndResult, \
+    WasteInput, WasteResponse, WasteResult, ExpenseInput, ExpenseResponse
 import db_models as dbm
 
 # Database imports
@@ -747,6 +748,44 @@ def perform_lot_end(transaction_data: LotEndInput, db: Session = Depends(get_db)
     response = LotEndResult(
         transaction=LotEndResponse.model_validate(db_end, from_attributes=True),
         start=LotStockInResponse.model_validate(db_start, from_attributes=True)
+    )
+
+    # Save changes
+    db.commit()
+
+    # Response
+    return response
+
+@app.post("transactions/waste")
+def perform_waste(transaction_data: WasteInput, db: Session = Depends(get_db)):
+    # Check if the product exists on the database
+    db_ingredient = db.get(dbm.Ingredient, transaction_data.product_id)
+
+    # Raise an error if no record was found
+    if db_ingredient is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Ingredient not found. Transaction is not recorded"
+        )
+
+    # NOTE: Quantity check removed. Ingredients do not have a real time quantity
+    # Consider a fix in database
+
+    # Convert input model into a dictionary, dereference it and parse to DB model
+    db_waste = dbm.WasteRecords(**transaction_data.model_dump())
+
+    # NOTE: Quantity update removed, same reason.
+
+    # Once it's been performed, record transaction
+    db.add(db_waste)
+
+    # Makes sure data can be correctly stored
+    db.flush()
+
+    # Build response
+    response = WasteResult(
+        transaction=WasteResponse.model_validate(db_waste, from_attributes=True),
+        ingredient=IngredientResponse.model_validate(db_ingredient, from_attributes=True)
     )
 
     # Save changes
