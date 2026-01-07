@@ -152,6 +152,7 @@ def update_product(product_id: uuid.UUID, product_data: ProductInput, db: Sessio
 
     # Modify data and commit to database
     db_product.name = product_data.name
+    db_product.listing_price = product_data.listing_price
     db.commit()
 
     # Return modified record
@@ -438,6 +439,9 @@ def update_produced_product(prod_product_id: uuid.UUID, produced_product_data: P
     ]
     db.add_all(db_ingredients)
 
+    db_produced_product.name = produced_product_data.name
+    db_produced_product.listing_price = produced_product_data.listing_price
+
     # Save changes
     db.commit()
 
@@ -472,6 +476,13 @@ def perform_stock_in(transaction_data: StockInInput, db: Session = Depends(get_d
         raise HTTPException(
             status_code=404,
             detail="Product not found. Transaction is not recorded"
+        )
+
+    # Raise an error if the product is not for resale
+    if not db_product.resale:
+        raise HTTPException(
+            status_code=404,
+            detail="Product is not for resale. A different transaction must be used."
         )
 
     # Convert input model into a dictionary, dereference it and parse to DB model
@@ -646,7 +657,7 @@ def perform_lot_stock_in(transaction_data: LotStockInInput, db: Session = Depend
     # Response
     return response
 
-@app.post("/transactions/lot_open", response_model="")
+@app.post("/transactions/lot_open", response_model=LotOpenResult)
 def perform_lot_open(transaction_data: LotOpenInput, db: Session = Depends(get_db)):
     """
     Records the moment when an Ingredient lot begins its consumption, with its respective reference to the
@@ -658,7 +669,7 @@ def perform_lot_open(transaction_data: LotOpenInput, db: Session = Depends(get_d
     :return: Just created LotOpenResult object, containing the full information of registered transaction.
     """
     # Check if the transaction exists on the database
-    db_start = db.get(dbm.LotStockInRecords, transaction_data.start_id)
+    db_start = db.get(dbm.LotStockInRecords, transaction_data.stock_in_id)
 
     # Raise an error if no record was found
     if db_start is None:
@@ -709,7 +720,7 @@ def perform_lot_end(transaction_data: LotEndInput, db: Session = Depends(get_db)
     :return: Just created LotEndResult object, containing the full information of registered transaction.
     """
     # Check if the transaction exists on the database
-    db_start = db.get(dbm.LotStockInRecords, transaction_data.start_id)
+    db_start = db.get(dbm.LotStockInRecords, transaction_data.stock_in_id)
 
     # Raise an error if no record was found
     if db_start is None:
@@ -747,7 +758,8 @@ def perform_lot_end(transaction_data: LotEndInput, db: Session = Depends(get_db)
     # Build response
     response = LotEndResult(
         transaction=LotEndResponse.model_validate(db_end, from_attributes=True),
-        start=LotStockInResponse.model_validate(db_start, from_attributes=True)
+        start=LotStockInResponse.model_validate(db_start, from_attributes=True),
+        ingredient=IngredientResponse.model_validate(db_start.ingredient, from_attributes=True)
     )
 
     # Save changes
@@ -756,7 +768,7 @@ def perform_lot_end(transaction_data: LotEndInput, db: Session = Depends(get_db)
     # Response
     return response
 
-@app.post("transactions/waste")
+@app.post("/transactions/waste")
 def perform_waste(transaction_data: WasteInput, db: Session = Depends(get_db)):
     # Check if the product exists on the database
     db_ingredient = db.get(dbm.Ingredient, transaction_data.product_id)

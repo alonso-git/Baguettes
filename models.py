@@ -19,8 +19,9 @@ class ProductInput(BaseModel):
     name: str = Field(..., min_length=3, max_length=50, description="A descriptive name for the product")
     listing_price: int = Field(..., gt=0)
 
-class IngredientInput(ProductInput):
+class IngredientInput(BaseModel):
     # Add unit of measurement, as it is static and stateless information
+    name: str = Field(..., min_length=3, max_length=50)
     unit_of_measurement: str = Field(..., min_length=1, max_length=10, description="Piece, liter, ...")
 
 class ProducedProductInput(ProductInput):
@@ -102,11 +103,11 @@ class LotStockInInput(ProductTransactionInput):
 
 class LotOpenInput(BaseTransactionInput):
     # Analog product's usage starts
-    start_id: uuid.UUID = Field(...)
+    stock_in_id: uuid.UUID = Field(...)
 
 class LotEndInput(BaseTransactionInput):
     # Analog product runs out
-    start_id: uuid.UUID = Field(...)
+    stock_in_id: uuid.UUID = Field(...)
 
 class WasteInput(ProductTransactionInput):
     # Analog product is wasted, consumed but not in a Production event
@@ -190,11 +191,11 @@ class LotStockInResponse(ProductTransactionResponse):
 
 class LotOpenResponse(BaseTransactionResponse):
     # Analog product's usage starts
-    start_id: uuid.UUID = Field(...)
+    stock_in_id: uuid.UUID = Field(...)
 
 class LotEndResponse(BaseTransactionResponse):
     # Analog product runs out
-    start_id: uuid.UUID
+    stock_in_id: uuid.UUID
 
 class WasteResponse(BaseTransactionResponse):
     # Analog product is wasted, consumed but not in a Production event
@@ -234,6 +235,7 @@ class LotOpenResult(BaseModel):
 class LotEndResult(BaseModel):
     transaction: LotEndResponse
     start: LotStockInResponse
+    ingredient: IngredientResponse
 
 class WasteResult(BaseModel):
     transaction: WasteResponse
