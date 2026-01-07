@@ -1,6 +1,7 @@
 # Python imports
 import uuid
 from datetime import datetime
+from domain import LotStatus
 
 # SQLAlchemy imports
 from sqlalchemy import Integer, String, Float, ForeignKey, DateTime  # Column and its datatypes
@@ -32,7 +33,6 @@ class BaseProduct(Base):
 
     # Common attributes
     name: Mapped[str] = mapped_column(String(50))
-    cost: Mapped[float] = mapped_column(Float, default=0.0)
     quantity: Mapped[float] = mapped_column(Float, default=0.0)
 
 class SaleProduct(BaseProduct):
@@ -43,15 +43,16 @@ class SaleProduct(BaseProduct):
     __tablename__ = "products"
 
     # Specific attributes
-    price: Mapped[float] = mapped_column(Float, default=0.0)
+    listing_price: Mapped[float] = mapped_column(Float)
     resale: Mapped[bool] = mapped_column(default=True)
 
     # This is NOT an SQL field, is a logic relationship that allows to access related data easily
-    recipe_related: Mapped[list["RecipeIngredient"]] = relationship(back_populates="product")
+    ingredients: Mapped[list["RecipeIngredient"]] = relationship(back_populates="product")
 
     stock_in_records: Mapped[list["StockInRecords"]] = relationship(back_populates="product")
     sale_records: Mapped[list["SaleRecords"]] = relationship(back_populates="product")
     production_records: Mapped[list["ProductionRecords"]] = relationship(back_populates="product")
+    loss_records: Mapped[list["LossRecords"]] = relationship(back_populates="product")
 
 class Ingredient(BaseProduct):
     """
@@ -65,10 +66,9 @@ class Ingredient(BaseProduct):
     content_per_unit: Mapped[float] = mapped_column(Float, default=0.0)
 
     # Relationship fields. As the relationship is One to Many, list is used (relationship holds several registers)
-    recipe_used: Mapped[list["RecipeIngredient"]] = relationship(back_populates="ingredient")
-
-    inventory_start_records: Mapped[list["InventoryStartRecords"]] = relationship(back_populates="ingredient")
-
+    used_in: Mapped[list["RecipeIngredient"]] = relationship(back_populates="ingredient")
+    lot_stock_in_records: Mapped[list["LotStockInRecords"]] = relationship(back_populates="ingredient")
+    waste_records: Mapped[list["WasteRecords"]] = relationship(back_populates="ingredient")
 
 class RecipeIngredient(Base):
     """
@@ -96,8 +96,8 @@ class RecipeIngredient(Base):
     quantity: Mapped[float] = mapped_column(Float)
 
     # Relationships with their related fields
-    product: Mapped["SaleProduct"] = relationship(back_populates="recipe_related")
-    ingredient: Mapped["Ingredient"] = relationship(back_populates="recipe_used")
+    product: Mapped["SaleProduct"] = relationship(back_populates="ingredients")
+    ingredient: Mapped["Ingredient"] = relationship(back_populates="used_in")
 
 """
 DB models to store transactions.
@@ -155,8 +155,6 @@ class StockInRecords(ProductTransaction):
     """
     __tablename__ = "stock_in_records" # This does translate into a SQL
 
-    _transaction_type_literal = "STOCK_IN" # Makes each transaction return its own type
-
     # Specific attributes
     quantity_received: Mapped[int] = mapped_column(Integer)
     unit_cost: Mapped[float] = mapped_column(Float)
@@ -171,14 +169,26 @@ class SaleRecords(ProductTransaction):
     """
     __tablename__ = "sale_records"
 
-    _transaction_type_literal = "SALE"
-
     # Specific attributes
     quantity_sold: Mapped[int] = mapped_column(Integer)
     sale_price: Mapped[float] = mapped_column(Float)
 
     # Relationship with related fields
     product: Mapped["SaleProduct"] = relationship(back_populates="sale_records")
+
+class LossRecords(ProductTransaction):
+    """
+    Loss transactions' table
+    It holds the records for any Sale Product that is lost (consumed without any money getting in)
+    """
+    __tablename__ = "loss_records"
+
+    # Specific attributes
+    description: Mapped[str] = mapped_column(String)
+    quantity_lost: Mapped[int] = mapped_column(Integer)
+
+    # Relationship with related fields
+    product: Mapped["SaleProduct"] = relationship(back_populates="loss_records")
 
 class ProductionRecords(ProductTransaction):
     """
@@ -188,50 +198,75 @@ class ProductionRecords(ProductTransaction):
     """
     __tablename__ = "production_records"
 
-    _transaction_type_literal = "PRODUCTION"
-
     # Specific attributes
     quantity_produced: Mapped[int] = mapped_column(Integer)
 
     # Relationship with related fields
     product: Mapped["SaleProduct"] = relationship(back_populates="production_records")
 
-class InventoryStartRecords(IngredientTransaction):
+class LotStockInRecords(IngredientTransaction):
     """
-    Inventory Start transactions' table
-    It holds the records for any event of an Ingredient being bought and its consumption starting
+    Lot Stock In transactions' table
+    It holds the records for any event of an Ingredient being bought
     """
-    __tablename__ = "inventory_start_records"
-
-    _transaction_type_literal = "INVENTORY_START"
+    __tablename__ = "lot_stock_in_records"
 
     # Specific attributes
     quantity_received: Mapped[int] = mapped_column(Integer)
     unit_cost: Mapped[float] = mapped_column(Float)
     content: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(default=LotStatus.SEALED)
 
     # Relationship with related fields
-    inventory_end: Mapped["InventoryEndRecords"] = relationship(back_populates="inventory_start")
-    ingredient: Mapped["Ingredient"] = relationship(back_populates="inventory_start_records")
+    lot_open: Mapped["LotOpenRecords"] = relationship(back_populates="lot_stock_in")
+    lot_end: Mapped["LotEndRecords"] = relationship(back_populates="lot_stock_in")
+    ingredient: Mapped["Ingredient"] = relationship(back_populates="lot_stock_in_records")
 
-class InventoryEndRecords(BaseTransaction):
+class LotOpenRecords(BaseTransaction):
     """
-    Inventory end transactions' table
-    It holds the records for any event of an Ingredient's content running out
+    Lot Open transactions' table
+    It holds the records of any event of an Ingredient's consumption starting
     """
-    __tablename__ = "inventory_end_records"
-
-    _transaction_type_literal = "INVENTORY_END"
+    __tablename__ = "lot_open_records"
 
     # Specific attributes
-    start_id: Mapped[uuid.UUID] = mapped_column(
+    stock_in_id: Mapped[uuid.UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("inventory_start_records.id")
+        ForeignKey("lot_stock_in_records.id")
     )
 
     # Relationship with related fields
-    inventory_start: Mapped["InventoryStartRecords"] = relationship(back_populates="inventory_end")
+    lot_stock_in: Mapped["LotStockInRecords"] = relationship(back_populates="lot_open")
 
+class LotEndRecords(BaseTransaction):
+    """
+    Lot end transactions' table
+    It holds the records for any event of an Ingredient's content running out
+    """
+    __tablename__ = "lot_end_records"
+
+    # Specific attributes
+    stock_in_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("lot_stock_in_records.id")
+    )
+
+    # Relationship with related fields
+    lot_stock_in: Mapped["LotStockInRecords"] = relationship(back_populates="lot_end")
+
+class WasteRecords(IngredientTransaction):
+    """
+    Waste transactions' table
+    It holds the records for any event of an Ingredient being wasted (consumed but not in a Production event)
+    """
+    __tablename__ = "waste_records"
+
+    # Specific attributes
+    description: Mapped[str] = mapped_column(String)
+    quantity_wasted: Mapped[float] = mapped_column(Float)
+
+    # Relationship with related fields
+    ingredient: Mapped["Ingredient"] = relationship(back_populates="waste_records")
 
 class ExpenseRecords(BaseTransaction):
     """
@@ -239,8 +274,6 @@ class ExpenseRecords(BaseTransaction):
     It holds the records for any event of money getting out for any other reason than buying Products or Ingredients
     """
     __tablename__ = "expense_records"
-
-    _transaction_type_literal = "EXPENSE"
 
     # Specific attributes
     description: Mapped[str] = mapped_column(String)
