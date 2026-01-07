@@ -1,6 +1,7 @@
 # Architecture imports
 import uuid
 from fastapi import HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from domain import LotStatus
 
 from fastapi import FastAPI, Depends
@@ -23,6 +24,13 @@ from sqlalchemy.orm import Session
 
 
 app = FastAPI() # Create FastAPI application
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Get database connection
 def get_db():
