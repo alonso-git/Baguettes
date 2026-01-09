@@ -28,10 +28,8 @@
     <div class="row overflow-hidden" style="height: 30vh;">
       
       <!-- CRUD -->
-      <div class="col-8 d-flex flex-column" id="crudDiv">
-        <form class="form flex-fill border rounded p-2" id="crudInput">
-          CRUD DEL PRODUCTO AQUI
-        </form>
+      <div class="col-8 d-flex flex-column text-start h-100" id="crudDiv">
+        
       </div>
 
       <!-- SEARCH -->
@@ -59,7 +57,7 @@
     <div class="row">
       <div class="column fs-4">
         <span id="selectedProduct" class="bg-dark rounded p-1">No selected product</span>
-        <span id="selectedTransaction" class="bg-dark rounded p-1">No selected transaction</span>
+        <span id="selectedTransaction" class="bg-dark rounded p-1">No selected transaction type</span>
       </div>
     </div>
   </div>
@@ -91,6 +89,7 @@
 
 
   <!-- templates live here -->
+    <!--Template for result cards in search area-->
     <template id="resultTemplate">
     <div class="result card bg-dark text-light mb-1">
       <div class="card-body p-2 d-flex">
@@ -102,10 +101,37 @@
     </div>
     </template>
 
+    <!--Template for selection buttons in transaction area-->
     <template id="buttonTemplate">
     <button type="button" class="transactionBtn btn bg-dark text-light rounded my-1"></button>
     </template>
     
+    <!--Template for crud form in product area-->
+    <template id="crudFormTemplate">
+      <form id="crudForm" class="form flex-fill border rounded p-3 overflow-auto">
+        <div class="row mb-3">
+          <div class="col">
+            <input type="text" id="inputName" class="form-control" placeholder="Name">
+          </div>
+        </div>
+        <div class="row mb-3">
+          <div class="col">
+            <input type="text" id="inputQuantity" class="form-control" placeholder="Quantity">
+          </div>
+          <div class="col">
+            <input type="text" id="inputPrice" class="form-control" placeholder="Price">
+          </div>
+        </div>
+        <div class="row">
+          <div class="col text-end">
+            <button type="submit" id="submitBtn" class="btn btn-primary me-1">Submit</button>
+            <button id="deleteBtn" class="btn btn-danger mx-1">Delete</button>
+            <button id="resetBtn" class="btn btn-dark mx-1">Reset</button>
+          </div>
+        </div>
+      </form>
+    </template>
+
   <!-- Logic -->
   <script src="api.js"></script>
   <script type="module" src="forms.js" defer></script>

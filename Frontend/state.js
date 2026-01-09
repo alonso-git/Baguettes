@@ -3,7 +3,7 @@ let currentProduct = null;
 const ProductListeners = []
 
 // Getter
-export function getCurrentProduct(product) {
+export function getCurrentProduct() {
   return currentProduct;
 }
 
@@ -27,32 +27,32 @@ function notifyProductChange() {
   ProductListeners.forEach(fn => fn(currentProduct))
 }
 
-let currentTransaction = null;
+let currentTransactionType = null;
 
-const transactionListeners = [];
+const transactionTypeListeners = [];
 
 // Getter
-export function getCurrentTransaction(product) {
-  return currentTransaction;
+export function getCurrentTransactionaType() {
+  return currentTransactionType;
 }
 
 // Setter
-export function setCurrentTransaction(transaction) {
-  currentTransaction = transaction;
+export function setCurrentTransactionType(transactionType) {
+  currentTransactionType = transactionType;
 
   // Notify changes when state is changed
-  notifyTransactionChange();
+  notifyTransactionTypeChange();
 }
 
 // Subscription
-export function subscribeToTransaction(fn) {
+export function subscribeToTransactionType(fn) {
   // Store the function in a list to be notified of changes
-  transactionListeners.push(fn);
-  fn(currentTransaction);
+  transactionTypeListeners.push(fn);
+  fn(currentTransactionType);
 }
 
 // Notification
-function notifyTransactionChange() {
+function notifyTransactionTypeChange() {
   // For each function in listeners, execute the function with currentProduct as argument
-  transactionListeners.forEach(fn => fn(currentTransaction))
+  transactionTypeListeners.forEach(fn => fn(currentTransactionType))
 }

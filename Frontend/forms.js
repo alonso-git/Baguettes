@@ -1,13 +1,19 @@
-import { setCurrentProduct, setCurrentTransaction, subscribeToProduct, subscribeToTransaction } from "./state.js";
+import { getCurrentProduct, setCurrentProduct, setCurrentTransactionType, subscribeToProduct, subscribeToTransactionType } from "./state.js";
 
 // Initialize page
 init();
 function init() {
   // Load basic elements
-  const crudForm = document.querySelector("#crudInput");
+  
+  const transactionInput = document.querySelector("#transactionInput");
+
+  renderTransactionButtons();
+  renderCrudForm();
+}
+
+function renderTransactionButtons() {
   const transactionsBtnGrp = document.querySelector("#transactionsBtnGrp");
   const btnTemplate = document.querySelector("#buttonTemplate");
-  const transactionInput = document.querySelector("#transactionInput");
 
   try {
     const transactions = ["Stock In", "Sale", "Loss"];
@@ -24,8 +30,12 @@ function init() {
 
       button.addEventListener("click", (e) => {
         e.stopPropagation();
-        setCurrentTransaction(transaction);
+        setCurrentTransactionType(transaction);
       });
+
+      if (!getCurrentProduct()) {
+        button.disabled = true;
+      }
 
       transactionsBtnGrp.appendChild(node);
     });
@@ -33,7 +43,55 @@ function init() {
   } catch (err) {
     console.error(err);
   }
-} 
+}
+
+function renderCrudForm(){
+  const crudDiv = document.querySelector("#crudDiv");
+  const formTemplate = document.querySelector("#crudFormTemplate");
+  const crudBtn = document.querySelector("#crudBtnTemplate");
+  const crudInput = document.querySelector("#crudInputTemplate");
+
+  try {
+    const fields = ["Name", "Listing price"]
+    const node = formTemplate.content.cloneNode(true);
+
+    const inputQuantity = node.querySelector("#inputQuantity");
+    const submitButton = node.querySelector("#submitBtn");
+    const deleteButton = node.querySelector("#deleteBtn");
+    const resetButton = node.querySelector("#resetBtn");
+    
+    if (getCurrentProduct()) {
+
+    }
+    inputQuantity.disabled = true;
+    submitButton.addEventListener("click", (e) => {
+      e.stopPropagation();
+      product = getCurrentProduct();
+
+      if (product = null) {
+        // Talk to API (create product)
+      } else {
+        // talk to API (update product)
+      }
+    });
+
+    deleteButton.addEventListener("click", (e) => {
+      e.stopPropagation();
+      product = getCurrentProduct();
+
+      // Talk to API (delete product)
+    });
+
+    resetButton.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setCurrentProduct(null);
+    });
+
+    crudDiv.appendChild(node);
+  } catch {
+
+  }
+}
 
 // Create subscriptions
 const selectedSpan = document.querySelector("#selectedProduct");
@@ -43,10 +101,11 @@ subscribeToProduct(product => {
 });
 
 const selectedTransaction = document.querySelector("#selectedTransaction");
-subscribeToTransaction(transaction => {
-  selectedTransaction.textContent =
-  transaction ? `Selected transaction: ${transaction}` : "No selected transaction";
-  console.log("Notified");
+subscribeToTransactionType(transactionType => {
+  if (getCurrentProduct()) {
+    selectedTransaction.textContent =
+    transactionType ? `Selected transaction type: ${transactionType}` : "No selected transaction";
+  }
 });
 
 
