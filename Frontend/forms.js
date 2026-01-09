@@ -96,11 +96,12 @@ function renderCrudForm(product){
       }
     });
 
-    deleteButton.addEventListener("click", (e) => {
+    deleteButton.addEventListener("click", async (e) => {
       e.stopPropagation();
       product = getCurrentProduct();
-
+      await deleteProduct(product.id)
       // Talk to API (delete product)
+      setCurrentProduct(null);
     });
 
     resetButton.addEventListener("click", (e) => {

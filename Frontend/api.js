@@ -63,3 +63,21 @@ async function updateProduct(product) {
 
   return response.json();
 }
+
+async function deleteProduct(id) {
+  const response = await fetch(
+    `${URL}/products/${id}`,
+    {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json"
+      }
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Error deleting product");
+  }
+
+  return response.json();
+}
