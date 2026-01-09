@@ -7,16 +7,20 @@ function init() {
   
   const transactionInput = document.querySelector("#transactionInput");
 
-  renderTransactionButtons();
-  renderCrudForm();
+  const product = getCurrentProduct();
+
+  renderTransactionButtons(product);
+  renderCrudForm(product);
 }
 
-function renderTransactionButtons() {
+function renderTransactionButtons(product) {
   const transactionsBtnGrp = document.querySelector("#transactionsBtnGrp");
   const btnTemplate = document.querySelector("#buttonTemplate");
 
   try {
     const transactions = ["Stock In", "Sale", "Loss"];
+
+    transactionsBtnGrp.innerHTML = "";
 
     transactions.forEach(transaction => {
       // 1. Clone the template
@@ -33,7 +37,7 @@ function renderTransactionButtons() {
         setCurrentTransactionType(transaction);
       });
 
-      if (!getCurrentProduct()) {
+      if (!product) {
         button.disabled = true;
       }
 
@@ -45,30 +49,35 @@ function renderTransactionButtons() {
   }
 }
 
-function renderCrudForm(){
+function renderCrudForm(product){
   const crudDiv = document.querySelector("#crudDiv");
   const formTemplate = document.querySelector("#crudFormTemplate");
-  const crudBtn = document.querySelector("#crudBtnTemplate");
-  const crudInput = document.querySelector("#crudInputTemplate");
 
   try {
-    const fields = ["Name", "Listing price"]
+    crudDiv.innerHTML = "";
+
     const node = formTemplate.content.cloneNode(true);
 
     const inputQuantity = node.querySelector("#inputQuantity");
+    const inputName = node.querySelector("#inputName");
+    const inputPrice = node.querySelector("#inputPrice");
     const submitButton = node.querySelector("#submitBtn");
     const deleteButton = node.querySelector("#deleteBtn");
     const resetButton = node.querySelector("#resetBtn");
     
-    if (getCurrentProduct()) {
-
+    if (!product) {
+      inputQuantity.disabled = true;
+    } else {
+      inputQuantity.readOnly = true;
+      inputQuantity.value = product.quantity;
+      inputName.value = product.name;
+      inputPrice.value = product.listing_price;
     }
-    inputQuantity.disabled = true;
+    
     submitButton.addEventListener("click", (e) => {
       e.stopPropagation();
-      product = getCurrentProduct();
 
-      if (product = null) {
+      if (!product) {
         // Talk to API (create product)
       } else {
         // talk to API (update product)
@@ -102,12 +111,14 @@ subscribeToProduct(product => {
 
 const selectedTransaction = document.querySelector("#selectedTransaction");
 subscribeToTransactionType(transactionType => {
-  if (getCurrentProduct()) {
-    selectedTransaction.textContent =
-    transactionType ? `Selected transaction type: ${transactionType}` : "No selected transaction";
-  }
+  selectedTransaction.textContent =
+  transactionType ? `Selected transaction type: ${transactionType}` : "No selected transaction";
 });
 
+subscribeToProduct(product => {
+  renderTransactionButtons(product);
+  renderCrudForm(product);
+});
 
 const input = document.getElementById("searchInput");
 const resultsContainer = document.getElementById("results");
@@ -138,13 +149,10 @@ input.addEventListener("input", async () => {
       // 3. Inject data
       nameSpan.textContent = product.name;
 
-      card.addEventListener("click", () => {
-        setCurrentProduct(product);
-      });
-
-      button.addEventListener("click", (e) => {
+      button.addEventListener("click", async (e) => {
         e.stopPropagation();
-        setCurrentProduct(product);
+        const fullProduct = await getProduct(product.id);
+        setCurrentProduct(fullProduct);
       });
 
       resultsContainer.appendChild(node);
