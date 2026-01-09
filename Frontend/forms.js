@@ -75,6 +75,7 @@ function renderCrudForm(product){
     }
     
     submitButton.addEventListener("click", async (e) => {
+      e.preventDefault();
       e.stopPropagation();
 
       if (!product) {
@@ -85,7 +86,13 @@ function renderCrudForm(product){
           })
         );
       } else {
-        // talk to API (update product)
+        setCurrentProduct(
+          await updateProduct({
+            id: product.id,
+            name: inputName.value,
+            listing_price: Number(inputPrice.value)
+          })
+        );
       }
     });
 

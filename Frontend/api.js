@@ -44,3 +44,22 @@ async function createProduct(product) {
 
   return response.json();
 }
+
+async function updateProduct(product) {
+  const response = await fetch(
+    `${URL}/products/${product.id}`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(product)
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Error updating product");
+  }
+
+  return response.json();
+}
