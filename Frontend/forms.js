@@ -4,16 +4,15 @@ import { getCurrentProduct, setCurrentProduct, setCurrentTransactionType, subscr
 init();
 function init() {
   // Load basic elements
-  
-  const transactionInput = document.querySelector("#transactionInput");
-
   const product = getCurrentProduct();
 
   renderTransactionButtons(product);
   renderCrudForm(product);
+  renderSearchPanel();
 }
 
 function renderTransactionButtons(product) {
+  // Use the button template to create multiple buttons and attach listeners that modify state
   const transactionsBtnGrp = document.querySelector("#transactionsBtnGrp");
   const btnTemplate = document.querySelector("#buttonTemplate");
 
@@ -50,6 +49,7 @@ function renderTransactionButtons(product) {
 }
 
 function renderCrudForm(product){
+  // Use the form template to create the main CRUD, modifying its behavior depending on state
   const crudDiv = document.querySelector("#crudDiv");
   const formTemplate = document.querySelector("#crudFormTemplate");
 
@@ -85,6 +85,7 @@ function renderCrudForm(product){
             listing_price: Number(inputPrice.value)
           })
         );
+        await performSearch(document.querySelector("#searchInput"));
       } else {
         setCurrentProduct(
           await updateProduct({
@@ -93,6 +94,7 @@ function renderCrudForm(product){
             listing_price: Number(inputPrice.value)
           })
         );
+        await performSearch(document.querySelector("#searchInput"));
       }
     });
 
@@ -102,6 +104,7 @@ function renderCrudForm(product){
       await deleteProduct(product.id)
       // Talk to API (delete product)
       setCurrentProduct(null);
+      await performSearch(document.querySelector("#searchInput"));
     });
 
     resetButton.addEventListener("click", (e) => {
@@ -115,29 +118,20 @@ function renderCrudForm(product){
   }
 }
 
-// Create subscriptions
-const selectedSpan = document.querySelector("#selectedProduct");
-subscribeToProduct(product => {
-  selectedSpan.textContent =
-  product ? `Selected product: ${product.name}` : "No selected product";
-});
+function renderSearchPanel(){
+  // Attach listener to search input and call the search function over it
+  const input = document.getElementById("searchInput");
 
-const selectedTransaction = document.querySelector("#selectedTransaction");
-subscribeToTransactionType(transactionType => {
-  selectedTransaction.textContent =
-  transactionType ? `Selected transaction type: ${transactionType}` : "No selected transaction";
-});
+  input.addEventListener("input", async () => {
+    performSearch(input); 
+  });
+}
 
-subscribeToProduct(product => {
-  renderTransactionButtons(product);
-  renderCrudForm(product);
-});
+async function performSearch(input){
+  // Talk to backend to perform search and render results into selectable cards to change state
+  const resultsContainer = document.getElementById("results");
+  const template = document.getElementById("resultTemplate");
 
-const input = document.getElementById("searchInput");
-const resultsContainer = document.getElementById("results");
-const template = document.getElementById("resultTemplate");
-
-input.addEventListener("input", async () => {
   const query = input.value.trim();
 
   // Clear previous results
@@ -155,7 +149,6 @@ input.addEventListener("input", async () => {
       const node = template.content.cloneNode(true);
 
       // 2. Query INSIDE the clone (by class this time)
-      const card = node.querySelector(".result");
       const nameSpan = node.querySelector(".result-name");
       const button = node.querySelector(".select-btn");
 
@@ -174,4 +167,22 @@ input.addEventListener("input", async () => {
   } catch (err) {
     console.error(err);
   }
+}
+
+// Create subscriptions
+const selectedSpan = document.querySelector("#selectedProduct");
+subscribeToProduct(product => {
+  selectedSpan.textContent =
+  product ? `Selected product: ${product.name}` : "No selected product";
+});
+
+subscribeToProduct(product => {
+  renderTransactionButtons(product);
+  renderCrudForm(product);
+});
+
+const selectedTransaction = document.querySelector("#selectedTransaction");
+subscribeToTransactionType(transactionType => {
+  selectedTransaction.textContent =
+  transactionType ? `Selected transaction type: ${transactionType}` : "No selected transaction";
 });

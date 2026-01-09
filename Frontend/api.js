@@ -68,7 +68,7 @@ async function deleteProduct(id) {
   const response = await fetch(
     `${URL}/products/${id}`,
     {
-      method: "DELETE",
+      method: "DELETE", 
       headers: {
         "Content-Type": "application/json"
       }
