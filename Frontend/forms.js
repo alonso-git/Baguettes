@@ -74,11 +74,16 @@ function renderCrudForm(product){
       inputPrice.value = product.listing_price;
     }
     
-    submitButton.addEventListener("click", (e) => {
+    submitButton.addEventListener("click", async (e) => {
       e.stopPropagation();
 
       if (!product) {
-        // Talk to API (create product)
+        setCurrentProduct(
+          await createProduct({
+            name: inputName.value,
+            listing_price: Number(inputPrice.value)
+          })
+        );
       } else {
         // talk to API (update product)
       }
