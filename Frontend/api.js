@@ -81,3 +81,82 @@ async function deleteProduct(id) {
 
   return response.json();
 }
+
+async function performStockIn(transaction){
+  console.log("Fuck ooffff");
+  const response = await fetch(
+    `${URL}/transactions/stock_in`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(transaction)
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Error performing stock in");
+  }
+
+  return response.json();
+}
+
+// AI generated code (Google Gemini) based on my previous one.
+// --- PEGAR AL FINAL DE api.js ---
+
+async function performSale(transaction){
+  const response = await fetch(
+    `${URL}/transactions/sale`, 
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(transaction)
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Error performing sale");
+  }
+  return response.json();
+}
+
+async function performLoss(transaction){
+  const response = await fetch(
+    `${URL}/transactions/loss`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(transaction)
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error("Error performing loss");
+  }
+  return response.json();
+}
+
+// --- PEGAR AL FINAL DE api.js ---
+
+async function retrieveStockIn(productId) {
+  const response = await fetch(`${URL}/transactions/stock_in/${productId}`);
+  // Si da 404 (no hay historial), devolvemos array vacío para no romper el front
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error("Error fetching stock in");
+  return response.json();
+}
+
+async function retrieveSale(productId) {
+  const response = await fetch(`${URL}/transactions/sale/${productId}`);
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error("Error fetching sales");
+  return response.json();
+}
+
+async function retrieveLoss(productId) {
+  const response = await fetch(`${URL}/transactions/loss/${productId}`);
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error("Error fetching losses");
+  return response.json();
+}
