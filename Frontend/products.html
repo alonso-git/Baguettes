@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Product Search</title>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  >
+
+</head>
+<body class="bg-secondary text-light">
+  <div class="container">
+    <header class="d-flex justify-content-center py-2">
+      <ul class="nav nav-pills">
+        <!--<li class="nav-item bg-dark rounded mx-1"><a href="#" class="nav-link text-light">Home</a></li>-->
+        <li class="nav-item bg-dark rounded mx-1"><a href="products.html" class="nav-link text-light">Products management</a></li>
+        <!--<li class="nav-item bg-dark rounded mx-1"><a href="#" class="nav-link text-light">Ingredients management</a></li>-->
+        <!--<li class="nav-item bg-dark rounded mx-1"><a href="#" class="nav-link text-light">Production management</a></li>-->
+        <li class="nav-item bg-dark rounded mx-1"><a href="http://localhost:8000/docs" class="nav-link text-light">About</a></li>
+      </ul>
+    </header>
+  </div>
+
+  <!-- SEARCH PANEL -->
+  <div class="container mt-4 text-center" id="productPanel">
+    <div class="row overflow-hidden" style="height: 30vh;">
+      
+      <!-- CRUD -->
+      <div class="col-8 d-flex flex-column text-start h-100" id="crudDiv">
+        
+      </div>
+
+      <!-- SEARCH -->
+      <div class="col d-flex flex-column h-100" id="searchDiv">
+        <input
+          type="text"
+          id="searchInput"
+          class="form-control mb-2"
+          placeholder="Escribe para buscar"
+          autocomplete="off"
+        />
+        <!--Para lograr el scroll, debe haber una altura explícita, flex-fill y overflow-auto-->
+        <div
+          class="border rounded overflow-auto flex-fill"
+          id="results"
+        >
+          RESULTADOS DE LA BUSQUEDA AQUI
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <div class="container text-center mt-2 mb-2" id="statusPanel">
+    <div class="row">
+      <div class="column fs-4">
+        <span id="selectedProduct" class="bg-dark rounded p-1">No selected product</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="container text-center" id="transactionPanel">
+    <div class="row" style="height: 40vh;">
+      <div class="col-2 d-flex flex-column" id="selectionDiv">
+        <div class="btn-group-vertical flex-fill border rounded px-2 py-1" id="transactionsBtnGrp">
+          <!--Area to create the selection buttons-->
+        </div>
+      </div>
+      <div class="col d-flex flex-column border rounded" id="transactionDiv">
+        <!--Form to upload transactions-->
+      </div>
+      <div class="col-4 d-flex flex-column h-100" id="displayDiv">
+        <!--Area to show the required transactions-->
+        <div
+          class="border rounded overflow-auto flex-fill"
+          id="transactionResults"
+        >
+        TRANSACCIONES REGISTRADAS AQUI
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- templates live here -->
+    <!--Template for result cards in search area-->
+    <template id="resultTemplate">
+    <div class="result card bg-dark text-light mb-1">
+      <div class="card-body p-2 d-flex">
+        <span class="result-name"></span>
+        <button class="btn btn-sm btn-outline-light select-btn ms-2">
+          Select
+        </button>
+      </div>
+    </div>
+    </template>
+
+    <!--Template for selection buttons in transaction area-->
+    <template id="buttonTemplate">
+    <button type="button" class="transactionBtn btn bg-dark text-light rounded my-1"></button>
+    </template>
+    
+    <!--Template for crud form in product area-->
+    <template id="crudFormTemplate">
+      <form id="crudForm" class="form flex-fill border rounded p-3 overflow-auto" autocomplete="off">
+        <div class="row mb-3">
+          <div class="col">
+            <input type="text" id="inputName" class="form-control" placeholder="Name">
+          </div>
+        </div>
+        <div class="row mb-3">
+          <div class="col">
+            <input type="number" id="inputQuantity" class="form-control" placeholder="Quantity" required>
+          </div>
+          <div class="col">
+            <input type="number" id="inputPrice" class="form-control" placeholder="Price" required>
+          </div>
+        </div>
+        <div class="row">
+          <div class="col text-end">
+            <button type="submit" id="submitBtn" class="btn btn-primary me-1">Submit</button>
+            <button type="button" id="deleteBtn" class="btn btn-danger mx-1">Delete</button>
+            <button type="button" id="resetBtn" class="btn btn-dark mx-1">Reset</button>
+          </div>
+        </div>
+      </form>
+    </template>
+
+    <!--AI generated code (Google Gemini) based on my previous one-->
+    <!--Template for trasactions form-->
+    <template id="transactionsFormTemplate">
+      <form id="transactionForm" class="form flex-fill overflow-auto px-3 py-2" autocomplete="off">
+        <div class="row my-2">
+          <div class="col-sm">
+            <input type="text" id="inputResponsible" class="form-control" placeholder="Responsible" value="Admin" disabled> </div>
+          <div class="col-sm">
+            <input type="text" id="inputTime" class="form-control" placeholder="Time" disabled>
+          </div>
+        </div>
+
+        <div class="row my-2">
+          <div class="col-sm">
+            <input type="number" id="inputTransQuantity" class="form-control" placeholder="Quantity">
+          </div>
+          <div class="col-sm">
+            <input type="text" id="inputTransProduct" class="form-control" placeholder="Product" readonly>
+          </div>
+        </div>
+
+        <div class="row my-2">
+          
+          <div class="col-sm d-none" id="fieldUnitCost">
+            <input type="number" id="inputTransCost" class="form-control" placeholder="Unit Cost ($)">
+          </div>
+
+          <div class="col-sm d-none" id="fieldSalePrice">
+            <input type="number" id="inputTransPrice" class="form-control" placeholder="Sale Price ($)">
+          </div>
+
+          <div class="col-sm d-none" id="fieldLossReason">
+            <input type="text" id="inputTransReason" class="form-control" placeholder="Reason for loss">
+          </div>
+
+        </div>
+
+        <div class="row my-2">
+          <div class="col-sm text-end">
+            <button type="button" id="submitTransBtn" class="btn btn-primary">Submit</button>
+            <button type="button" id="clearTransBtn" class="btn btn-dark">Clear</button>
+          </div>
+        </div>
+      </form>
+    </template>
+
+    <template id="inputTemplate">
+      <div class="col-sm">
+        <input type="text" class="form-control">
+      </div>
+    </template>
+
+  <!-- Logic -->
+  <script src="api.js"></script>
+  <script type="module" src="forms.js" defer></script>
+
+</body>
+</html>
